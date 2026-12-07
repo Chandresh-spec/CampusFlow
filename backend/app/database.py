@@ -71,34 +71,37 @@ async def init_db():
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        # Safe auto-migration for added columns on users
-        for col_def in [
-            "email_verified_at TIMESTAMP",
-            "updated_at TIMESTAMP",
-            "deleted_at TIMESTAMP",
-            "avatar_url VARCHAR(500)",
-            "bio VARCHAR(500)",
-        ]:
-            try:
-                await conn.execute(text(f"ALTER TABLE users ADD COLUMN {col_def}"))
-            except Exception:
-                pass
 
-        # Safe auto-migration for profiles table
-        for col_def in [
-            "mobile_number VARCHAR(20)",
-            "usn VARCHAR(50)",
-            "sem INTEGER",
-            "avatar_url VARCHAR(500)",
-            "bio VARCHAR(500)",
-            "is_completed BOOLEAN DEFAULT 0",
-            "created_at TIMESTAMP",
-            "updated_at TIMESTAMP",
-        ]:
-            try:
+    # Safe auto-migration for added columns on users
+    for col_def in [
+        "email_verified_at TIMESTAMP",
+        "updated_at TIMESTAMP",
+        "deleted_at TIMESTAMP",
+        "avatar_url VARCHAR(500)",
+        "bio VARCHAR(500)",
+    ]:
+        try:
+            async with engine.begin() as conn:
+                await conn.execute(text(f"ALTER TABLE users ADD COLUMN {col_def}"))
+        except Exception:
+            pass
+
+    # Safe auto-migration for profiles table
+    for col_def in [
+        "mobile_number VARCHAR(20)",
+        "usn VARCHAR(50)",
+        "sem INTEGER",
+        "avatar_url VARCHAR(500)",
+        "bio VARCHAR(500)",
+        "is_completed BOOLEAN DEFAULT FALSE",
+        "created_at TIMESTAMP",
+        "updated_at TIMESTAMP",
+    ]:
+        try:
+            async with engine.begin() as conn:
                 await conn.execute(text(f"ALTER TABLE profiles ADD COLUMN {col_def}"))
-            except Exception:
-                pass
+        except Exception:
+            pass
 
     async with async_session_factory() as session:
         try:
