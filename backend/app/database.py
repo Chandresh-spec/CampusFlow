@@ -84,6 +84,22 @@ async def init_db():
             except Exception:
                 pass
 
+        # Safe auto-migration for profiles table
+        for col_def in [
+            "mobile_number VARCHAR(20)",
+            "usn VARCHAR(50)",
+            "sem INTEGER",
+            "avatar_url VARCHAR(500)",
+            "bio VARCHAR(500)",
+            "is_completed BOOLEAN DEFAULT 0",
+            "created_at TIMESTAMP",
+            "updated_at TIMESTAMP",
+        ]:
+            try:
+                await conn.execute(text(f"ALTER TABLE profiles ADD COLUMN {col_def}"))
+            except Exception:
+                pass
+
     async with async_session_factory() as session:
         try:
             from app.models.user import User, Profile

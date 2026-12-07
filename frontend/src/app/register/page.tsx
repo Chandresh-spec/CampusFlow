@@ -17,7 +17,9 @@ import {
   Layers, 
   Hash, 
   Loader2,
-  Check
+  Check,
+  KeyRound,
+  X
 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 
@@ -38,8 +40,21 @@ export default function Register() {
     semester: '1',
   });
   const [loading, setLoading] = useState(false);
+  const [showOtpModal, setShowOtpModal] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [maskedEmail, setMaskedEmail] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
   const { login } = useAuth();
   const router = useRouter();
+
+  useEffect(() => {
+    let timer: any;
+    if (resendCooldown > 0) {
+      timer = setInterval(() => setResendCooldown((prev) => prev - 1), 1000);
+    }
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   // ── Google Identity Services & OAuth 2.0 Setup ──────────────
   const DEFAULT_GOOGLE_CLIENT_ID = '331682494269-6s3e4o9aadtrr2u5sqv6fptqkmmuivlv.apps.googleusercontent.com';
@@ -71,7 +86,9 @@ export default function Register() {
       });
       login(res.data.user, res.data.tokens.access, res.data.tokens.refresh);
       toast.success(`Welcome to CampusFlow, ${res.data.user.username}!`);
-      if (res.data.user.role?.toLowerCase() === 'student') {
+      if (res.data.user.is_profile_completed === false) {
+        router.push('/profile');
+      } else if (res.data.user.role?.toLowerCase() === 'student') {
         router.push('/student');
       } else {
         router.push('/teacher');
@@ -118,7 +135,9 @@ export default function Register() {
                 });
                 login(res.data.user, res.data.tokens.access, res.data.tokens.refresh);
                 toast.success(`Welcome to CampusFlow, ${res.data.user.username}!`);
-                if (res.data.user.role?.toLowerCase() === 'student') {
+                if (res.data.user.is_profile_completed === false) {
+                  router.push('/profile');
+                } else if (res.data.user.role?.toLowerCase() === 'student') {
                   router.push('/student');
                 } else {
                   router.push('/teacher');
@@ -174,10 +193,23 @@ export default function Register() {
       }
 
       const res = await api.post('/api/register/', payload);
+      
+      // If backend requires Email OTP verification
+      if (res.data?.requires_verification) {
+        setMaskedEmail(res.data.email || formData.email);
+        setShowOtpModal(true);
+        setOtp('');
+        setResendCooldown(60);
+        toast.success(res.data.message || 'Verification code sent to your email');
+        return;
+      }
+
       toast.success('Registration successful!');
       if (res.data?.tokens?.access) {
         login(res.data.user, res.data.tokens.access, res.data.tokens.refresh);
-        if (res.data.user.role?.toLowerCase() === 'student') {
+        if (res.data.user.is_profile_completed === false) {
+          router.push('/profile');
+        } else if (res.data.user.role?.toLowerCase() === 'student') {
           router.push('/student');
         } else {
           router.push('/teacher');
@@ -189,6 +221,46 @@ export default function Register() {
       toast.error(err.response?.data?.detail || err.response?.data?.message || 'Registration failed');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!otp || otp.trim().length < 6) {
+      toast.error('Please enter the 6-digit verification code');
+      return;
+    }
+    setOtpLoading(true);
+    try {
+      const res = await api.post('/api/verify-register/', {
+        email: formData.email.trim().toLowerCase(),
+        otp: otp.trim(),
+      });
+      login(res.data.user, res.data.tokens.access, res.data.tokens.refresh);
+      toast.success(`Welcome to CampusFlow, ${res.data.user.username}!`);
+      setShowOtpModal(false);
+      if (res.data.user.is_profile_completed === false) {
+        router.push('/profile');
+      } else if (res.data.user.role?.toLowerCase() === 'student') {
+        router.push('/student');
+      } else {
+        router.push('/teacher');
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.detail || 'Invalid or expired verification code');
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (resendCooldown > 0 || !formData.email) return;
+    try {
+      const res = await api.post('/api/send-register-otp/', { email: formData.email.trim().toLowerCase() });
+      toast.success(res.data.message || 'New verification code sent!');
+      setResendCooldown(60);
+    } catch (err: any) {
+      toast.error(err.response?.data?.detail || 'Failed to resend code');
     }
   };
 
@@ -446,6 +518,90 @@ export default function Register() {
       </div>
 
       {/* ── Feature Introduction Modal for Newly Registered User ──── */}
+      {/* ── Email OTP Verification Modal ────────────────────── */}
+      {showOtpModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-100 relative animate-in fade-in zoom-in-95 duration-200">
+            <button
+              onClick={() => setShowOtpModal(false)}
+              className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 transition"
+            >
+              <X size={20} />
+            </button>
+
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-100 flex items-center justify-center text-[#059669]">
+                <ShieldCheck size={26} />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Verify Your Email</h3>
+                <p className="text-xs text-slate-500">Enter the verification code</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 mb-5 leading-relaxed">
+              We just sent a 6-digit verification code to{' '}
+              <span className="font-bold text-[#059669] bg-emerald-50 px-1.5 py-0.5 rounded-md border border-emerald-100">
+                {maskedEmail}
+              </span>
+              . If running in local test mode, you can also view it in your backend console output.
+            </p>
+
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
+                  6-Digit Verification Code
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <KeyRound size={18} />
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    maxLength={6}
+                    autoFocus
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                    placeholder="• • • • • •"
+                    className="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-2xl pl-11 pr-4 py-3 text-lg font-mono tracking-widest text-center outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={otpLoading || otp.length < 6}
+                className="w-full py-3.5 rounded-2xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-sm shadow-md transition disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {otpLoading ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    <span>Verifying...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Verify & Continue</span>
+                    <ArrowRight size={16} />
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+              <span>Didn't get the code?</span>
+              <button
+                type="button"
+                disabled={resendCooldown > 0}
+                onClick={handleResendOtp}
+                className="font-bold text-[#059669] hover:text-[#047857] disabled:text-slate-400 transition"
+              >
+                {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

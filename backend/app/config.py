@@ -29,10 +29,18 @@ class Settings(BaseSettings):
     # ── AWS SQS ──────────────────────────────────────
     SQS_QUEUE_URL: str = ""
 
-    # ── Email (SMTP) ─────────────────────────────────
-    EMAIL_HOST_USER: str = ""
-    EMAIL_HOST_PASSWORD: str = ""
-    DEFAULT_FROM_EMAIL: str = ""
+    # ── Email (AWS SES / SMTP) ─────────────────────────
+    # Primary: AWS SES via boto3 (uses AWS credentials or EC2 IAM Role)
+    USE_AWS_SES: bool = True
+    AWS_SES_REGION: str = ""       # Defaults to AWS_REGION if empty
+    DEFAULT_FROM_EMAIL: str = ""   # Must be a verified email/domain in AWS SES
+
+    # Secondary / Alternative: SMTP (AWS SES SMTP or Gmail SMTP)
+    EMAIL_HOST: str = ""           # e.g., email-smtp.ap-southeast-2.amazonaws.com or smtp.gmail.com
+    EMAIL_PORT: int = 587
+    EMAIL_USE_TLS: bool = True
+    EMAIL_HOST_USER: str = ""      # SES SMTP username or Gmail address
+    EMAIL_HOST_PASSWORD: str = ""  # SES SMTP password or Gmail app password
 
     # ── OTP & Registration Abuse Protection ───────────
     OTP_SECRET_KEY: str = ""

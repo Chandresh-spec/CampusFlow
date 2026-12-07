@@ -36,7 +36,7 @@ async def list_subjects(
     if user:
         user_role = str(getattr(user.role, 'value', user.role)).lower()
         if user_role == "student":
-            target_sem = user.sem or 1
+            target_sem = (user.profile.sem if user.profile else None) or 1
 
     if target_sem is not None:
         query = query.join(Sem).where(Sem.sem_nmbr == target_sem)

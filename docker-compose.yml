@@ -1,4 +1,23 @@
 services:
+  # ── PostgreSQL Database ─────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: smart_college_postgres
+    restart: always
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+      - POSTGRES_DB=${POSTGRES_DB:-smart_college}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-smart_college}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   # ── Redis Cache / OTP Store ─────────────────────────
   redis:
     image: redis:7-alpine
@@ -6,6 +25,8 @@ services:
     restart: always
     ports:
       - "6379:6379"
+    networks:
+      - internal
 
   # ── FastAPI Backend ─────────────────────────────────
   backend:
@@ -22,10 +43,16 @@ services:
       - ./backend/.env
     environment:
       - PYTHONPATH=/app
-      - DATABASE_URL=sqlite+aiosqlite:////app/data/smart_college.db
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-smart_college}
       - REDIS_URL=redis://redis:6379/0
+    networks:
+      - internal
+      - external
     depends_on:
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
@@ -46,6 +73,8 @@ services:
       - "3000:3000"
     environment:
       - NEXT_PUBLIC_GOOGLE_CLIENT_ID=331682494269-6s3e4o9aadtrr2u5sqv6fptqkmmuivlv.apps.googleusercontent.com
+    networks:
+      - external
     depends_on:
       backend:
         condition: service_healthy
@@ -59,6 +88,18 @@ services:
     restart: always
     ports:
       - "80:80"
+    networks:
+      - external
     depends_on:
       - backend
       - frontend
+
+networks:
+  internal:
+    driver: bridge
+    internal: true
+  external:
+    driver: bridge
+
+volumes:
+  postgres_data:

@@ -165,7 +165,7 @@ async def ensure_subject_indexed(subject_id: str, db) -> int:
                         print(f"[RAG] Error reading local file {cand}: {e}")
 
         # 2. Try S3 download
-        if not pdf_bytes and r.s3_key and settings.AWS_ACCESS_KEY_ID:
+        if not pdf_bytes and r.s3_key and settings.S3_BUCKET_NAME:
             try:
                 pdf_bytes = await s3_service.download_file_bytes(r.s3_key)
             except Exception as e:

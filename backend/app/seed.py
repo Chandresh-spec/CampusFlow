@@ -7,7 +7,7 @@ import asyncio
 from datetime import datetime
 from sqlalchemy import select
 from app.database import async_session_factory, init_db
-from app.models.user import User, UserRole
+from app.models.user import User, UserRole, Profile
 from app.models.academic import Sem, Subject
 from app.services.auth_service import hash_password
 
@@ -39,10 +39,16 @@ async def seed_data():
                 email="faculty@college.edu",
                 hashed_password=hash_password("password123"),
                 role=UserRole.faculty,
-                mobile_number="9876543210",
+                is_active=True,
                 email_verified_at=datetime.utcnow(),
             )
             session.add(faculty)
+            await session.flush()
+            session.add(Profile(
+                user_id=faculty.id,
+                mobile_number="9876543210",
+                is_completed=True
+            ))
             await session.commit()
             await session.refresh(faculty)
 
@@ -55,12 +61,18 @@ async def seed_data():
                 email="rahul@college.edu",
                 hashed_password=hash_password("password123"),
                 role=UserRole.student,
-                usn="1CR21CS045",
-                sem=5,
-                mobile_number="9876543211",
+                is_active=True,
                 email_verified_at=datetime.utcnow(),
             )
             session.add(student)
+            await session.flush()
+            session.add(Profile(
+                user_id=student.id,
+                usn="1CR21CS045",
+                sem=5,
+                mobile_number="9876543211",
+                is_completed=True
+            ))
             await session.commit()
             await session.refresh(student)
 

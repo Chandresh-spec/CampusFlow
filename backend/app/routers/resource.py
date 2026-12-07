@@ -176,7 +176,7 @@ async def student_dashboard(
     db: AsyncSession = Depends(get_db)
 ):
     # Enforce strict semester isolation: students ONLY see their enrolled semester's notes
-    target_sem = user.sem or 1
+    target_sem = (user.profile.sem if user.profile else None) or 1
     
     # 1. Fetch all subjects for the target semester
     subs_query = (
@@ -257,7 +257,7 @@ async def student_dashboard(
 
 @router.get("/student/search/")
 async def student_search(q: str, user = Depends(require_role("student")), db: AsyncSession = Depends(get_db)):
-    student_sem = user.sem or 1
+    student_sem = (user.profile.sem if user.profile else None) or 1
     query = (
         select(Resource)
         .join(Subject, Resource.subject_id == Subject.id)
@@ -272,7 +272,7 @@ async def student_search(q: str, user = Depends(require_role("student")), db: As
 
 @router.get("/student/filter/")
 async def student_filter(subject: Optional[str] = None, professor: Optional[str] = None, type: Optional[str] = None, user = Depends(require_role("student")), db: AsyncSession = Depends(get_db)):
-    student_sem = user.sem or 1
+    student_sem = (user.profile.sem if user.profile else None) or 1
     query = (
         select(Resource)
         .join(Subject, Resource.subject_id == Subject.id)
@@ -290,7 +290,7 @@ async def student_filter(subject: Optional[str] = None, professor: Optional[str]
 
 @router.get("/student/resources/")
 async def list_student_resources(user = Depends(require_role("student")), db: AsyncSession = Depends(get_db)):
-    student_sem = user.sem or 1
+    student_sem = (user.profile.sem if user.profile else None) or 1
     query = (
         select(Resource)
         .join(Subject, Resource.subject_id == Subject.id)
@@ -314,7 +314,7 @@ async def get_student_resource(id: int, user = Depends(require_role("student")),
     if not resource:
         raise HTTPException(status_code=404, detail="Resource not found")
         
-    student_sem = user.sem or 1
+    student_sem = (user.profile.sem if user.profile else None) or 1
     if resource.subject and resource.subject.sem and resource.subject.sem.sem_nmbr != student_sem:
         raise HTTPException(status_code=403, detail="Access denied. You can only view study materials for your enrolled semester.")
 

@@ -38,8 +38,9 @@ def mask_email(email: str) -> str:
 
 def format_user_dict(u: User) -> dict:
     import glob, os
+    p = u.profile
     avatar_url = None
-    raw_avatar = getattr(u, "avatar_url", None)
+    raw_avatar = p.avatar_url if p else None
     if raw_avatar:
         if raw_avatar.startswith("http") or raw_avatar.startswith("/api/"):
             avatar_url = raw_avatar
@@ -53,21 +54,33 @@ def format_user_dict(u: User) -> dict:
                 break
 
     role_val = (u.role.value if hasattr(u.role, "value") else str(u.role)).lower()
-    sem_val = u.sem
+    sem_val = p.sem if p else None
     if role_val == "student" and (sem_val is None or sem_val < 1):
-        sem_val = 1
+        sem_val = 1 if (p and p.is_completed) else None
+
+    is_completed = bool(p and p.is_completed)
 
     return {
         "id": u.id,
         "username": u.username,
         "email": u.email,
         "role": role_val,
-        "mobile_number": u.mobile_number,
-        "usn": u.usn,
+        "is_profile_completed": is_completed,
+        "profile": {
+            "mobile_number": p.mobile_number if p else None,
+            "usn": p.usn if p else None,
+            "sem": sem_val,
+            "semester": sem_val,
+            "avatar_url": avatar_url,
+            "bio": p.bio if p else None,
+            "is_completed": is_completed,
+        } if p else None,
+        "mobile_number": p.mobile_number if p else None,
+        "usn": p.usn if p else None,
         "sem": sem_val,
         "semester": sem_val,
         "avatar_url": avatar_url,
-        "bio": getattr(u, "bio", None),
+        "bio": p.bio if p else None,
         "email_verified": u.email_verified_at is not None,
         "email_verified_at": u.email_verified_at.isoformat() if u.email_verified_at else None,
     }
@@ -77,15 +90,7 @@ def format_user_dict(u: User) -> dict:
 
 @router.post("/register/", status_code=status.HTTP_201_CREATED, response_model=Dict[str, Any])
 async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)):
-    """
-    Production-ready registration endpoint:
-    1. Validates and normalizes email/username/password.
-    2. Atomically persists User and Profile records (email_verified_at=None).
-    3. Enforces Redis rate-limiting and resend cooldown.
-    4. Issues cryptographically secure OTP stored as a keyed HMAC.
-    5. Dispatches email verification message without holding DB connection.
-    6. Does not issue authentication tokens before email verification.
-    """
+    
     email_clean = req.email.strip().lower()
     username_clean = req.username.strip()
 
@@ -112,12 +117,23 @@ async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)):
         role=role_val,
         is_active=True,
         email_verified_at=None,
-        mobile_number=req.mobile_number,
-        usn=req.usn,
-        sem=sem_val,
     )
-    db.add(target_user)
+
     try:
+        db.add(target_user)
+        await db.flush()
+
+        # Create uncompleted initial profile; user completes it upon login/redirect
+        target_profile = Profile(
+            user_id=target_user.id,
+            mobile_number=req.mobile_number,
+            usn=req.usn,
+            sem=sem_val,
+            is_completed=bool(sem_val and (role_val != UserRole.student or req.usn)),
+        )
+        db.add(target_profile)
+        target_user.profile = target_profile
+
         await db.commit()
         await db.refresh(target_user)
     except IntegrityError:
@@ -219,11 +235,17 @@ async def verify_register(req: VerifyRegisterRequest, db: AsyncSession = Depends
                 role=role_val,
                 is_active=True,
                 email_verified_at=datetime.utcnow(),
+            )
+            db.add(user)
+            await db.flush()
+            user.profile = Profile(
+                user_id=user.id,
                 mobile_number=req.mobile_number,
                 usn=req.usn,
                 sem=req.sem,
+                is_completed=bool(req.sem and (role_val != UserRole.student or req.usn)),
             )
-            db.add(user)
+            db.add(user.profile)
             await db.commit()
             await db.refresh(user)
         else:
@@ -551,6 +573,9 @@ async def google_auth(req: GoogleAuthRequest, db: AsyncSession = Depends(get_db)
             email_verified_at=datetime.utcnow()
         )
         db.add(user)
+        await db.flush()
+        user.profile = Profile(user_id=user.id, is_completed=False)
+        db.add(user.profile)
         await db.commit()
         await db.refresh(user)
     else:
@@ -626,6 +651,9 @@ async def verify_gmail_login(req: VerifyGmailLoginRequest, db: AsyncSession = De
             email_verified_at=datetime.utcnow()
         )
         db.add(user)
+        await db.flush()
+        user.profile = Profile(user_id=user.id, is_completed=False)
+        db.add(user.profile)
         await db.commit()
         await db.refresh(user)
     else:

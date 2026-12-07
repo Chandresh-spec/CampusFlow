@@ -90,7 +90,9 @@ export default function Login() {
       const res = await api.post('/api/auth/google/', { credential, role: selectedRole });
       login(res.data.user, res.data.tokens.access, res.data.tokens.refresh);
       toast.success(`Welcome back, ${res.data.user.username}!`);
-      if (res.data.user.role?.toLowerCase() === 'student') {
+      if (res.data.user.is_profile_completed === false) {
+        router.push('/profile');
+      } else if (res.data.user.role?.toLowerCase() === 'student') {
         router.push('/student');
       } else {
         router.push('/teacher');
@@ -119,7 +121,9 @@ export default function Login() {
                 });
                 login(res.data.user, res.data.tokens.access, res.data.tokens.refresh);
                 toast.success(`Welcome back, ${res.data.user.username}!`);
-                if (res.data.user.role?.toLowerCase() === 'student') {
+                if (res.data.user.is_profile_completed === false) {
+                  router.push('/profile');
+                } else if (res.data.user.role?.toLowerCase() === 'student') {
                   router.push('/student');
                 } else {
                   router.push('/teacher');
@@ -202,7 +206,9 @@ export default function Login() {
       // Direct login if no OTP required
       login(res.data.user, res.data.tokens.access, res.data.tokens.refresh);
       toast.success('Login successful!');
-      if (res.data.user.role?.toLowerCase() === 'student') {
+      if (res.data.user.is_profile_completed === false) {
+        router.push('/profile');
+      } else if (res.data.user.role?.toLowerCase() === 'student') {
         router.push('/student');
       } else {
         router.push('/teacher');
@@ -229,7 +235,9 @@ export default function Login() {
       login(res.data.user, res.data.tokens.access, res.data.tokens.refresh);
       toast.success(`Welcome back, ${res.data.user.username}!`);
       setShowLoginOtpModal(false);
-      if (res.data.user.role?.toLowerCase() === 'student') {
+      if (res.data.user.is_profile_completed === false) {
+        router.push('/profile');
+      } else if (res.data.user.role?.toLowerCase() === 'student') {
         router.push('/student');
       } else {
         router.push('/teacher');

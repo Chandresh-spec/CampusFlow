@@ -52,6 +52,9 @@ export default function Profile() {
 
   useEffect(() => {
     if (user) {
+      if (user.is_profile_completed === false) {
+        setActiveTab('edit');
+      }
       setFormData({
         email: user.email || '',
         mobile_number: user.mobile_number || '',
@@ -182,6 +185,28 @@ export default function Profile() {
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         
+        {/* First Time / Incomplete Profile Notification */}
+        {user?.is_profile_completed === false && (
+          <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border-2 border-emerald-300 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-2xl bg-[#059669] text-white flex items-center justify-center shrink-0 shadow-sm">
+                <Sparkles size={20} />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Welcome to CampusFlow! Complete your profile</h2>
+                <p className="text-xs text-slate-600 mt-0.5">Please fill in your profile details below to complete your setup.</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('edit')}
+              className="px-4 py-2 bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold rounded-xl transition shrink-0"
+            >
+              Complete Now
+            </button>
+          </div>
+        )}
+
         {/* ── 1. Hero Profile Banner & Avatar Card ──────────────────── */}
         <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden relative">
           {/* Emerald Gradient Banner with Decorative Pattern */}

@@ -287,7 +287,7 @@ async def get_and_verify_room_access(room_id: int, user: User, db: AsyncSession)
     # Strict semester isolation for students:
     user_role_str = str(user.role.value if hasattr(user.role, "value") else user.role).lower()
     if user_role_str == "student":
-        student_sem = user.sem or 1
+        student_sem = (user.profile.sem if user.profile else None) or 1
         if room_sem is not None and room_sem != student_sem:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -314,7 +314,7 @@ async def list_chat_groups(
     """
     user_role_str = str(user.role.value if hasattr(user.role, "value") else user.role).lower()
     if user_role_str == "student":
-        student_sem = user.sem or 1
+        student_sem = (user.profile.sem if user.profile else None) or 1
         sub_query = (
             select(Subject)
             .join(Sem, Subject.sem_id == Sem.id)
@@ -451,7 +451,7 @@ async def send_message(
 
     sender_role_str = user.role.value if hasattr(user.role, "value") else str(user.role)
     created_at_iso = msg.created_at.isoformat() if msg.created_at else None
-    sender_avatar = f"/api/profile/avatar/{user.id}/" if user.avatar_url else None
+    sender_avatar = f"/api/profile/avatar/{user.id}/" if (user.profile and user.profile.avatar_url) else None
 
     payload = {
         "type": "new_message",
@@ -516,7 +516,7 @@ async def handle_websocket_connection(websocket: WebSocket, room_id: int):
         room_sem = room.subject.sem.sem_nmbr if room.subject.sem else None
         user_role_str = str(user.role.value if hasattr(user.role, "value") else user.role).lower()
         if user_role_str == "student":
-            student_sem = user.sem or 1
+            student_sem = (user.profile.sem if user.profile else None) or 1
             if room_sem is not None and room_sem != student_sem:
                 await websocket.close(
                     code=4003,
@@ -563,7 +563,7 @@ async def handle_websocket_connection(websocket: WebSocket, room_id: int):
                 msg_id = msg.id
                 created_at_iso = msg.created_at.isoformat() if msg.created_at else None
 
-            sender_avatar = f"/api/profile/avatar/{user_id}/" if user.avatar_url else None
+            sender_avatar = f"/api/profile/avatar/{user_id}/" if (user.profile and user.profile.avatar_url) else None
             broadcast_payload = {
                 "type": "new_message",
                 "message": {

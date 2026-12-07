@@ -1,19 +1,21 @@
 import asyncio
+import logging
 import os
 import boto3
+from botocore.config import Config
 from app.config import get_settings
 
+logger = logging.getLogger(__name__)
 settings = get_settings()
 
 def _is_s3_configured() -> bool:
-    return bool(settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY and settings.S3_BUCKET_NAME)
+    return bool(settings.S3_BUCKET_NAME)
 
 def _get_s3_client():
     return boto3.client(
-        's3',
-        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-        region_name=settings.AWS_REGION
+        "s3",
+        region_name=settings.AWS_REGION,
+        config=Config(signature_version="s3v4"),
     )
 
 async def generate_presigned_upload_url(s3_key: str, content_type: str, expires_in: int = 3600) -> str:

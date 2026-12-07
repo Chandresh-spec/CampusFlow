@@ -28,7 +28,7 @@ from app.database import Base, get_db
 import app.database as app_db
 import app.routers.chat as chat_router
 from app.main import app
-from app.models.user import User, UserRole
+from app.models.user import User, UserRole, Profile
 from app.models.academic import Sem, Subject
 from app.services import auth_service, email_service, s3_service, sqs_service, llm_service
 
@@ -134,13 +134,19 @@ async def student_user(db_session: AsyncSession) -> User:
             email="student@example.com",
             hashed_password=auth_service.hash_password("Secret123!"),
             role=UserRole.student,
-            sem=1,
-            usn="1MS21CS001",
-            mobile_number="9876543210",
             is_active=True,
             email_verified_at=datetime.utcnow(),
         )
         db_session.add(user)
+        await db_session.flush()
+        user.profile = Profile(
+            user_id=user.id,
+            sem=1,
+            usn="1MS21CS001",
+            mobile_number="9876543210",
+            is_completed=True
+        )
+        db_session.add(user.profile)
         await db_session.commit()
         await db_session.refresh(user)
     elif not user.email_verified_at:
@@ -161,13 +167,19 @@ async def student_sem2_user(db_session: AsyncSession) -> User:
             email="student_sem2@example.com",
             hashed_password=auth_service.hash_password("Secret123!"),
             role=UserRole.student,
-            sem=2,
-            usn="1MS21CS002",
-            mobile_number="9876543211",
             is_active=True,
             email_verified_at=datetime.utcnow(),
         )
         db_session.add(user)
+        await db_session.flush()
+        user.profile = Profile(
+            user_id=user.id,
+            sem=2,
+            usn="1MS21CS002",
+            mobile_number="9876543211",
+            is_completed=True
+        )
+        db_session.add(user.profile)
         await db_session.commit()
         await db_session.refresh(user)
     elif not user.email_verified_at:
@@ -188,11 +200,17 @@ async def faculty_user(db_session: AsyncSession) -> User:
             email="faculty@example.com",
             hashed_password=auth_service.hash_password("Faculty123!"),
             role=UserRole.faculty,
-            mobile_number="9876543212",
             is_active=True,
             email_verified_at=datetime.utcnow(),
         )
         db_session.add(user)
+        await db_session.flush()
+        user.profile = Profile(
+            user_id=user.id,
+            mobile_number="9876543212",
+            is_completed=True
+        )
+        db_session.add(user.profile)
         await db_session.commit()
         await db_session.refresh(user)
     elif not user.email_verified_at:
@@ -213,11 +231,17 @@ async def admin_user(db_session: AsyncSession) -> User:
             email="admin@example.com",
             hashed_password=auth_service.hash_password("Admin123!"),
             role=UserRole.admin,
-            mobile_number="9876543213",
             is_active=True,
             email_verified_at=datetime.utcnow(),
         )
         db_session.add(user)
+        await db_session.flush()
+        user.profile = Profile(
+            user_id=user.id,
+            mobile_number="9876543213",
+            is_completed=True
+        )
+        db_session.add(user.profile)
         await db_session.commit()
         await db_session.refresh(user)
     elif not user.email_verified_at:

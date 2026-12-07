@@ -19,8 +19,9 @@ async def list_notices(user = Depends(get_current_user), db: AsyncSession = Depe
         dismiss_res = await db.execute(dismiss_subq)
         dismissed_ids = [row[0] for row in dismiss_res.all()]
         
+        user_sem = user.profile.sem if user.profile else None
         query = select(Notice).where(
-            or_(Notice.semester == None, Notice.semester == user.sem)
+            or_(Notice.semester == None, Notice.semester == user_sem)
         )
         if dismissed_ids:
             query = query.where(Notice.id.notin_(dismissed_ids))
