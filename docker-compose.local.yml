@@ -1,0 +1,14 @@
+services:
+  backend:
+    ports:
+      - "8000:8000"
+
+  frontend:
+    ports:
+      - "3000:3000"
+
+  nginx:
+    ports: !override
+      - "80:80"
+    volumes: !override
+      - ./nginx/nginx.local.conf:/etc/nginx/conf.d/default.conf:ro

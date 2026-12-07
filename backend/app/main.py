@@ -43,6 +43,8 @@ app.add_middleware(
         settings.FRONTEND_URL,
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+        "http://smart-college.duckdns.org",
+        "https://smart-college.duckdns.org",
         "http://campus-flow.duckdns.org",
         "https://campus-flow.duckdns.org",
     ],

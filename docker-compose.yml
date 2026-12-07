@@ -23,8 +23,6 @@ services:
     image: redis:7-alpine
     container_name: smart_college_redis
     restart: always
-    ports:
-      - "6379:6379"
     networks:
       - internal
 
@@ -35,8 +33,6 @@ services:
       dockerfile: Dockerfile
     container_name: smart_college_backend
     restart: always
-    ports:
-      - "8000:8000"
     volumes:
       - ./backend/data:/app/data
     env_file:
@@ -69,8 +65,6 @@ services:
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: 331682494269-6s3e4o9aadtrr2u5sqv6fptqkmmuivlv.apps.googleusercontent.com
     container_name: smart_college_frontend
     restart: always
-    ports:
-      - "3000:3000"
     environment:
       - NEXT_PUBLIC_GOOGLE_CLIENT_ID=331682494269-6s3e4o9aadtrr2u5sqv6fptqkmmuivlv.apps.googleusercontent.com
     networks:
@@ -88,6 +82,10 @@ services:
     restart: always
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro
     networks:
       - external
     depends_on:
