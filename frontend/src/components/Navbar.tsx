@@ -52,79 +52,66 @@ export default function Navbar() {
   const initial = username.charAt(0).toUpperCase();
 
   return (
-    <nav className="sticky top-0 z-50 w-full backdrop-blur-md bg-white/85 border-b border-emerald-100 shadow-xs transition-all duration-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <>
+    <nav className="sticky top-0 z-50 w-full bg-white border-b border-[#e7ece9] transition-all duration-200">
+      <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-14">
         <div className="flex items-center justify-between h-16">
           
           {/* ── Brand Logo ────────────────────────────────────────────── */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center">
             <Link href={dashboardLink} className="flex items-center gap-2.5 group">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 p-[1.5px] shadow-sm shadow-emerald-500/20 group-hover:shadow-emerald-500/30 transition-all duration-300">
-                <div className="w-full h-full rounded-[14px] bg-white flex items-center justify-center">
-                  <GraduationCap size={20} className="text-[#059669] group-hover:scale-110 transition-transform" />
-                </div>
+              <div className="w-8 h-8 rounded-lg bg-[#0b6343] text-white flex items-center justify-center font-bold text-xs tracking-tight shadow-xs group-hover:bg-[#095237] transition-colors">
+                CF
               </div>
-              <div>
-                <span className="font-black text-lg tracking-tight text-slate-900">
-                  Campus<span className="text-[#059669]">Flow</span>
-                </span>
-                <span className="block text-[9px] font-bold text-emerald-700 tracking-wider uppercase -mt-1">
-                  Smart College
-                </span>
-              </div>
+              <span className="font-bold text-[17px] tracking-tight text-[#141e1a]">
+                CampusFlow
+              </span>
             </Link>
           </div>
 
           {/* ── Desktop Center Navigation Links ───────────────────────── */}
-          <div className="hidden md:flex items-center gap-1.5 bg-slate-50/80 p-1.5 rounded-2xl border border-slate-200/70">
+          <div className="hidden md:flex items-center gap-8 h-16">
             {navLinks.map((link) => {
-              const Icon = link.icon;
-              const isActive = pathname === link.href;
+              const isActive =
+                link.name === 'Dashboard'
+                  ? pathname === dashboardLink
+                  : link.name === 'Study Notes'
+                  ? pathname === '/my-uploads'
+                  : pathname === link.href;
               return (
                 <Link
                   key={link.name}
                   href={link.href}
-                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all duration-150 ${
+                  className={`inline-flex items-center h-full text-[13.5px] font-medium border-b-2 transition-colors duration-150 ${
                     isActive
-                      ? 'bg-white text-[#065f46] shadow-xs border border-emerald-200/80'
-                      : 'text-slate-600 hover:text-emerald-700 hover:bg-white/60'
+                      ? 'border-[#0b6343] text-[#0b6343] font-semibold'
+                      : 'border-transparent text-[#5a6862] hover:text-[#141e1a]'
                   }`}
                 >
-                  <Icon size={14} className={isActive ? 'text-[#059669]' : 'text-slate-400'} />
-                  <span>{link.name}</span>
+                  {link.name}
                 </Link>
               );
             })}
           </div>
 
           {/* ── Right Actions & Profile ───────────────────────────────── */}
-          <div className="hidden md:flex items-center gap-3">
-            {/* Ask AI Pill Button */}
-            <Link
-              href="/ai-assistant"
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#ecfdf5] hover:bg-[#dcfce7] border border-emerald-200 text-[#047857] text-xs font-bold transition-all shadow-xs group"
-            >
-              <Sparkles size={14} className="text-emerald-600 animate-pulse group-hover:rotate-12 transition-transform" />
-              <span>Ask AI</span>
-            </Link>
-
+          <div className="hidden md:flex items-center gap-4">
             {/* Notification Bell */}
             <Link
               href="/notices"
               title="Campus Notices"
-              className="p-2 text-slate-500 hover:text-slate-800 transition rounded-xl hover:bg-slate-100 relative"
+              className="p-2 text-[#4b5853] hover:text-[#141e1a] transition rounded-lg hover:bg-[#f4f7f5] relative"
             >
-              <Bell size={18} />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-emerald-500 rounded-full ring-2 ring-white" />
+              <Bell size={18} strokeWidth={1.8} />
             </Link>
 
-            {/* User Profile Dropdown Pill */}
+            {/* User Profile Dropdown */}
             <div className="relative">
               <button
                 onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-                className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full bg-slate-50 hover:bg-emerald-50/60 border border-slate-200 hover:border-emerald-300 transition-all"
+                className="flex items-center gap-2.5 py-1 px-1.5 rounded-xl hover:bg-[#f4f7f5] transition-all"
               >
-                <div className="w-8 h-8 rounded-full bg-[#059669] text-white font-extrabold text-xs flex items-center justify-center shadow-xs overflow-hidden">
+                <div className="w-8 h-8 rounded-full bg-[#0b6343] text-white font-semibold text-xs flex items-center justify-center overflow-hidden">
                   {(user?.avatar_url || user?.id) && !avatarErr ? (
                     <img 
                       src={user?.avatar_url && (user.avatar_url.startsWith('http') || user.avatar_url.startsWith('/api/')) ? user.avatar_url : `/api/profile/avatar/${user?.id}/`} 
@@ -137,12 +124,11 @@ export default function Navbar() {
                   )}
                 </div>
                 <div className="text-left hidden lg:block">
-                  <p className="text-xs font-bold text-slate-800 leading-tight">{username}</p>
-                  <p className="text-[10px] text-emerald-700 font-bold capitalize leading-none">
+                  <p className="text-[13px] font-semibold text-[#141e1a] leading-tight">{username}</p>
+                  <p className="text-[11px] text-[#6b7873] font-medium leading-none mt-0.5">
                     {isFaculty ? 'Faculty' : `Sem ${user?.sem || user?.semester || 1}`}
                   </p>
                 </div>
-                <ChevronDown size={14} className={`text-slate-400 transition-transform ${profileDropdownOpen ? 'rotate-180' : ''}`} />
               </button>
 
               {profileDropdownOpen && (
@@ -304,5 +290,41 @@ export default function Navbar() {
         userName={username}
       />
     </nav>
+
+    {/* ── Sticky Mobile Bottom Navigation Bar ─────────────────────── */}
+    <div className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-[#e7ece9] px-2 py-1.5 shadow-[0_-2px_10px_rgba(0,0,0,0.04)]">
+      <div className="grid grid-cols-5 gap-1">
+        {[
+          { name: 'Dashboard', href: dashboardLink, icon: Layers },
+          { name: 'Classrooms', href: '/classroom', icon: GraduationCap },
+          { name: isFaculty ? 'Uploads' : 'Notes', href: isFaculty ? '/my-uploads' : '/student', icon: BookOpen },
+          { name: 'Notices', href: '/notices', icon: Bell },
+          { name: 'AI', href: '/ai-assistant', icon: Sparkles },
+        ].map((item) => {
+          const Icon = item.icon;
+          const isActive =
+            item.name === 'Dashboard'
+              ? pathname === dashboardLink
+              : item.name === 'Notes'
+              ? pathname === '/my-uploads'
+              : pathname === item.href;
+          return (
+            <Link
+              key={item.name}
+              href={item.href}
+              className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10.5px] font-medium transition ${
+                isActive
+                  ? 'text-[#0b6343] bg-[#eef6f2] font-semibold'
+                  : 'text-[#5a6862] hover:text-[#141e1a]'
+              }`}
+            >
+              <Icon size={17} strokeWidth={isActive ? 2.2 : 1.8} />
+              <span className="mt-0.5 truncate max-w-full">{item.name}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+    </>
   );
 }
