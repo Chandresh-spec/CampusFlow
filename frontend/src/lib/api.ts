@@ -25,8 +25,14 @@ api.interceptors.response.use(
     
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
+      const accessToken = getAccessToken();
       const refreshToken = getRefreshToken();
-      
+
+      // In frontend Dev Mode, mock JWTs end with .dev_signature; do not wipe session or redirect
+      if (accessToken?.endsWith('.dev_signature') || refreshToken?.endsWith('.dev_signature')) {
+        return Promise.reject(error);
+      }
+
       if (refreshToken) {
         try {
           const response = await axios.post(`${api.defaults.baseURL || ''}/api/auth/refresh/`, { refresh: refreshToken });
