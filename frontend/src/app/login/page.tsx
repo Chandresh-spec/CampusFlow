@@ -1,788 +1,698 @@
 'use client';
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '../../contexts/AuthContext';
-import api from '../../lib/api';
-import Link from 'next/link';
-import { 
-  Eye, 
-  EyeOff, 
-  Mail, 
-  Lock, 
-  User as UserIcon, 
-  ArrowRight, 
-  X, 
-  Sparkles, 
-  GraduationCap, 
-  ShieldCheck, 
-  KeyRound, 
-  CheckCircle2, 
-  BookOpen, 
-  Loader2 
-} from 'lucide-react';
-import toast, { Toaster } from 'react-hot-toast';
 
-declare global {
-  interface Window {
-    google?: any;
+import { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import toast, { Toaster } from 'react-hot-toast';
+import {
+  GraduationCap,
+  ArrowRight,
+  ArrowLeft,
+  Loader2,
+  IdCard,
+  Copy,
+  Check,
+  Sparkles,
+  RefreshCw,
+} from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
+import StudentCrewArt, {
+  StudentCharacter,
+} from '../../components/StudentCrewArt';
+
+interface DirectoryEntry {
+  id: string;
+  name: string;
+  email: string;
+  role: 'student' | 'faculty';
+  sem?: number;
+  department?: string;
+}
+
+// Dev Mode frontend directory mapping Student / Faculty IDs to their attached email
+const DEV_DIRECTORY: Record<string, DirectoryEntry> = {
+  'CF-2026-CS01': {
+    id: 'CF-2026-CS01',
+    name: 'Aarav Sharma',
+    email: 'aarav.sharma@nexuscampus.edu',
+    role: 'student',
+    sem: 5,
+  },
+  'CF-2026-CS02': {
+    id: 'CF-2026-CS02',
+    name: 'Priya Nair',
+    email: 'priya.nair@nexuscampus.edu',
+    role: 'student',
+    sem: 5,
+  },
+  'CF-2026-EC03': {
+    id: 'CF-2026-EC03',
+    name: 'Kabir Verma',
+    email: 'kabir.verma@nexuscampus.edu',
+    role: 'student',
+    sem: 6,
+  },
+  'CF-2026-CS04': {
+    id: 'CF-2026-CS04',
+    name: 'Rohan Kulkarni',
+    email: 'rohan.k@nexuscampus.edu',
+    role: 'student',
+    sem: 3,
+  },
+  'CF-2026-AI05': {
+    id: 'CF-2026-AI05',
+    name: 'Meera Iyer',
+    email: 'meera.iyer@nexuscampus.edu',
+    role: 'student',
+    sem: 5,
+  },
+  '1MS22CS001': {
+    id: '1MS22CS001',
+    name: 'Rahul',
+    email: 'rahul@nexuscampus.edu',
+    role: 'student',
+    sem: 4,
+  },
+  'FAC-CS-101': {
+    id: 'FAC-CS-101',
+    name: 'Prof. Sharma',
+    email: 'prof.sharma@nexuscampus.edu',
+    role: 'faculty',
+    department: 'Computer Science',
+  },
+  'FAC-AI-204': {
+    id: 'FAC-AI-204',
+    name: 'Dr. Ananya Rao',
+    email: 'dr.ananya@nexuscampus.edu',
+    role: 'faculty',
+    department: 'AI & ML',
+  },
+  'TA-CS-012': {
+    id: 'TA-CS-012',
+    name: 'Vikram Deshmukh',
+    email: 'ta.vikram@nexuscampus.edu',
+    role: 'faculty',
+    department: 'Teaching Assistant',
+  },
+};
+
+function maskEmail(email: string): string {
+  const [local, domain] = email.split('@');
+  if (!domain) return email;
+  if (local.length <= 2) return `${local[0]}***@${domain}`;
+  return `${local.slice(0, 2)}***${local.slice(-1)}@${domain}`;
+}
+
+function generateDevOtp(): string {
+  return Math.floor(100000 + Math.random() * 900000).toString();
+}
+
+function createMockJwt(payload: Record<string, any>): string {
+  const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const body = btoa(
+    JSON.stringify({
+      ...payload,
+      exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24,
+    })
+  );
+  return `${header}.${body}.dev_signature`;
+}
+
+function resolveAccountFromId(
+  rawId: string,
+  role: 'student' | 'faculty'
+): DirectoryEntry {
+  const cleanId = rawId.trim().toUpperCase();
+  if (DEV_DIRECTORY[cleanId]) {
+    return DEV_DIRECTORY[cleanId];
   }
+  const safeLocal = cleanId.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return {
+    id: cleanId,
+    name: role === 'student' ? `Student ${cleanId}` : `Faculty ${cleanId}`,
+    email: `${safeLocal || 'user'}@nexuscampus.edu`,
+    role,
+    sem: role === 'student' ? 1 : undefined,
+  };
 }
 
 export default function Login() {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [selectedRole, setSelectedRole] = useState<'student' | 'faculty'>('student');
-  const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
   const router = useRouter();
+  const { login } = useAuth();
 
-  // ── Forgot Password Modal State ─────────────────────────────
-  const [showForgotModal, setShowForgotModal] = useState(false);
-  const [forgotStep, setForgotStep] = useState<'email' | 'otp' | 'reset'>('email');
-  const [forgotEmail, setForgotEmail] = useState('');
-  const [forgotOtp, setForgotOtp] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [forgotLoading, setForgotLoading] = useState(false);
+  // Auth Flow State (Frontend Dev Mode)
+  const [devMode, setDevMode] = useState(true);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [userIdInput, setUserIdInput] = useState('');
+  const [loading, setLoading] = useState(false);
 
+  // Step 2 OTP State
+  const [resolvedAccount, setResolvedAccount] = useState<DirectoryEntry | null>(null);
+  const [generatedOtp, setGeneratedOtp] = useState('');
+  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [copiedOtp, setCopiedOtp] = useState(false);
+  const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
 
-  // ── Login Email OTP 2FA State (Redis-backed) ────────────────
-  const [showLoginOtpModal, setShowLoginOtpModal] = useState(false);
-  const [loginUserId, setLoginUserId] = useState<number | null>(null);
-  const [loginMaskedEmail, setLoginMaskedEmail] = useState('');
-  const [loginOtp, setLoginOtp] = useState('');
-  const [loginOtpLoading, setLoginOtpLoading] = useState(false);
-  const [loginResendCooldown, setLoginResendCooldown] = useState(0);
-
-  // ── Google OAuth Setup ──────────────────────────────────────
-  const DEFAULT_GOOGLE_CLIENT_ID = '331682494269-6s3e4o9aadtrr2u5sqv6fptqkmmuivlv.apps.googleusercontent.com';
-  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_CLIENT_ID;
-  const [tokenClient, setTokenClient] = useState<any>(null);
-
-  // Resend cooldown timer
   useEffect(() => {
-    if (loginResendCooldown <= 0) return;
+    if (resendCooldown <= 0) return;
     const timer = setInterval(() => {
-      setLoginResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, [loginResendCooldown]);
+  }, [resendCooldown]);
 
-  useEffect(() => {
-    if (!document.getElementById('google-gsi-client')) {
-      const script = document.createElement('script');
-      script.id = 'google-gsi-client';
-      script.src = 'https://accounts.google.com/gsi/client';
-      script.async = true;
-      script.defer = true;
-      script.onload = () => {
-        initGoogleClient();
-      };
-      document.body.appendChild(script);
+  const handleCharacterSelect = (character: StudentCharacter) => {
+    // Convenience: clicking a student character in step 1 suggests their sample ID if input is empty
+    if (step === 1 && !userIdInput.trim()) {
+      setUserIdInput(character.sampleId);
+    }
+  };
+
+  const handleContinue = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = userIdInput.trim();
+    if (!trimmed) {
+      toast.error('Please enter your Student ID');
+      return;
+    }
+
+    setLoading(true);
+    // Simulate quick lookup + OTP dispatch in frontend dev mode (no backend call)
+    await new Promise((resolve) => setTimeout(resolve, 420));
+
+    const account = resolveAccountFromId(trimmed, 'student');
+    const otp = generateDevOtp();
+
+    setResolvedAccount(account);
+    setGeneratedOtp(otp);
+    setOtpDigits(['', '', '', '', '', '']);
+    setResendCooldown(30);
+    setStep(2);
+    setLoading(false);
+
+    const masked = maskEmail(account.email);
+    if (devMode) {
+      console.info(
+        `[DEV MODE] ID: ${account.id} -> Attached email: ${account.email} | OTP: ${otp}`
+      );
+      toast.success(`DEV MODE · OTP ${otp} sent to ${masked}`, {
+        duration: 5000,
+      });
     } else {
-      initGoogleClient();
+      toast.success(`Verification code sent to ${masked}`);
     }
-  }, [selectedRole]);
 
-  const handleGoogleTokenResponse = async (credential: string) => {
+    setTimeout(() => otpRefs.current[0]?.focus(), 100);
+  };
+
+  const handleOtpChange = (index: number, value: string) => {
+    const clean = value.replace(/\D/g, '');
+    if (!clean) {
+      const next = [...otpDigits];
+      next[index] = '';
+      setOtpDigits(next);
+      return;
+    }
+
+    // Handle paste of full 6-digit OTP
+    if (clean.length > 1) {
+      const pasted = clean.slice(0, 6).split('');
+      const next = ['', '', '', '', '', ''];
+      pasted.forEach((d, i) => {
+        next[i] = d;
+      });
+      setOtpDigits(next);
+      const focusIdx = Math.min(pasted.length, 5);
+      otpRefs.current[focusIdx]?.focus();
+      return;
+    }
+
+    const next = [...otpDigits];
+    next[index] = clean;
+    setOtpDigits(next);
+    if (index < 5) {
+      otpRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleOtpKeyDown = (
+    index: number,
+    e: React.KeyboardEvent<HTMLInputElement>
+  ) => {
+    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+  };
+
+  const handleFillDevOtp = () => {
+    if (!generatedOtp) return;
+    setOtpDigits(generatedOtp.split(''));
+    otpRefs.current[5]?.focus();
+  };
+
+  const handleCopyDevOtp = async () => {
+    if (!generatedOtp) return;
+    try {
+      await navigator.clipboard.writeText(generatedOtp);
+      setCopiedOtp(true);
+      toast.success('Dev OTP copied');
+      setTimeout(() => setCopiedOtp(false), 1500);
+    } catch {
+      handleFillDevOtp();
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (resendCooldown > 0 || !resolvedAccount) return;
+    const otp = generateDevOtp();
+    setGeneratedOtp(otp);
+    setOtpDigits(['', '', '', '', '', '']);
+    setResendCooldown(30);
+    const masked = maskEmail(resolvedAccount.email);
+    if (devMode) {
+      console.info(
+        `[DEV MODE RESEND] ID: ${resolvedAccount.id} -> ${resolvedAccount.email} | OTP: ${otp}`
+      );
+      toast.success(`DEV MODE · New OTP ${otp} sent to ${masked}`, {
+        duration: 5000,
+      });
+    } else {
+      toast.success(`New verification code sent to ${masked}`);
+    }
+    otpRefs.current[0]?.focus();
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const entered = otpDigits.join('');
+    if (entered.length < 6) {
+      toast.error('Please enter the 6-digit OTP code');
+      return;
+    }
+
+    if (!resolvedAccount) return;
+
     setLoading(true);
-    try {
-      const res = await api.post('/api/auth/google/', { credential, role: selectedRole });
-      login(res.data.user, res.data.tokens.access, res.data.tokens.refresh);
-      toast.success(`Welcome back, ${res.data.user.username}!`);
-      if (res.data.user.is_profile_completed === false) {
-        router.push('/profile');
-      } else if (res.data.user.role?.toLowerCase() === 'student') {
-        router.push('/student');
-      } else {
-        router.push('/teacher');
-      }
-    } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Google sign-in failed');
-    } finally {
+    await new Promise((resolve) => setTimeout(resolve, 420));
+
+    if (entered !== generatedOtp) {
       setLoading(false);
-    }
-  };
-
-  const getOrInitTokenClient = () => {
-    if (tokenClient) return tokenClient;
-    if (typeof window !== 'undefined' && window.google?.accounts?.oauth2) {
-      try {
-        const client = window.google.accounts.oauth2.initTokenClient({
-          client_id: googleClientId,
-          scope: 'email profile openid',
-          callback: async (tokenResponse: any) => {
-            if (tokenResponse && tokenResponse.access_token) {
-              setLoading(true);
-              try {
-                const res = await api.post('/api/auth/google/', {
-                  access_token: tokenResponse.access_token,
-                  role: selectedRole,
-                });
-                login(res.data.user, res.data.tokens.access, res.data.tokens.refresh);
-                toast.success(`Welcome back, ${res.data.user.username}!`);
-                if (res.data.user.is_profile_completed === false) {
-                  router.push('/profile');
-                } else if (res.data.user.role?.toLowerCase() === 'student') {
-                  router.push('/student');
-                } else {
-                  router.push('/teacher');
-                }
-              } catch (err: any) {
-                toast.error(err.response?.data?.detail || 'Google sign-in failed');
-              } finally {
-                setLoading(false);
-              }
-            }
-          },
-        });
-        setTokenClient(client);
-        return client;
-      } catch (err) {
-        console.warn('Google OAuth2 init error:', err);
-      }
-    }
-    return null;
-  };
-
-  const initGoogleClient = () => {
-    if (!googleClientId) return;
-
-    // 1. One-Tap / Credential ID Token initialization
-    if (window.google?.accounts?.id) {
-      try {
-        window.google.accounts.id.initialize({
-          client_id: googleClientId,
-          callback: (response: any) => {
-            if (response.credential) {
-              handleGoogleTokenResponse(response.credential);
-            }
-          },
-        });
-      } catch (err) {
-        console.warn('Google GSI init failed:', err);
-      }
-    }
-
-    // 2. OAuth 2.0 Token Client initialization
-    getOrInitTokenClient();
-  };
-
-  const handleGoogleButtonClick = () => {
-    const client = getOrInitTokenClient();
-    if (client) {
-      client.requestAccessToken();
+      toast.error('Invalid OTP code. Please check and try again.');
       return;
     }
-    if (window.google?.accounts?.id) {
-      window.google.accounts.id.prompt((notification: any) => {
-        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-          setShowGmailModal(true);
-        }
-      });
-      return;
-    }
-    setShowGmailModal(true);
-  };
 
-  // ── Standard Username/Password Login with Redis OTP Verification ──
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      const res = await api.post('/api/login/', { username, password });
-      
-      // If backend requires 2FA Email OTP verification (backed by Redis)
-      if (res.data.requires_otp) {
-        setLoginUserId(res.data.user_id);
-        setLoginMaskedEmail(res.data.email || 'your registered email');
-        setShowLoginOtpModal(true);
-        setLoginOtp('');
-        setLoginResendCooldown(60);
-        toast.success(res.data.message || 'Verification code sent to your email');
-        return;
-      }
+    // Complete frontend Dev Mode sign-in without touching the backend
+    const mockUser = {
+      id: resolvedAccount.id,
+      username: resolvedAccount.name,
+      email: resolvedAccount.email,
+      role: resolvedAccount.role,
+      usn: resolvedAccount.role === 'student' ? resolvedAccount.id : undefined,
+      sem: resolvedAccount.sem || 1,
+      is_profile_completed: true,
+      dev_mode: true,
+    };
 
-      // Direct login if no OTP required
-      login(res.data.user, res.data.tokens.access, res.data.tokens.refresh);
-      toast.success('Login successful!');
-      if (res.data.user.is_profile_completed === false) {
-        router.push('/profile');
-      } else if (res.data.user.role?.toLowerCase() === 'student') {
-        router.push('/student');
-      } else {
-        router.push('/teacher');
-      }
-    } catch (err: any) {
-      toast.error(err.response?.data?.detail || err.response?.data?.message || 'Login failed');
-    } finally {
-      setLoading(false);
+    const access = createMockJwt({
+      sub: resolvedAccount.id,
+      role: resolvedAccount.role,
+    });
+    const refresh = createMockJwt({
+      sub: resolvedAccount.id,
+      type: 'refresh',
+    });
+
+    login(mockUser, access, refresh);
+    toast.success(`Welcome to CampusFlow, ${resolvedAccount.name}!`);
+
+    if (resolvedAccount.role === 'student') {
+      router.push('/student');
+    } else {
+      router.push('/teacher');
     }
   };
 
-  const handleVerifyLoginOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!loginOtp || loginOtp.trim().length < 6) {
-      toast.error('Please enter the 6-digit verification code');
-      return;
-    }
-    setLoginOtpLoading(true);
-    try {
-      const res = await api.post('/api/verify-login-otp/', {
-        user_id: loginUserId,
-        otp: loginOtp.trim(),
-      });
-      login(res.data.user, res.data.tokens.access, res.data.tokens.refresh);
-      toast.success(`Welcome back, ${res.data.user.username}!`);
-      setShowLoginOtpModal(false);
-      if (res.data.user.is_profile_completed === false) {
-        router.push('/profile');
-      } else if (res.data.user.role?.toLowerCase() === 'student') {
-        router.push('/student');
-      } else {
-        router.push('/teacher');
-      }
-    } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Invalid or expired verification code');
-    } finally {
-      setLoginOtpLoading(false);
-    }
+  const handleNavClick = (label: string) => {
+    toast(`${label} — coming soon`, { icon: 'ℹ️' });
   };
 
-  const handleResendLoginOtp = async () => {
-    if (loginResendCooldown > 0 || !loginUserId) return;
-    try {
-      const res = await api.post('/api/resend-login-otp/', { user_id: loginUserId });
-      toast.success(res.data.message || 'New verification code sent!');
-      setLoginResendCooldown(60);
-    } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Failed to resend code');
-    }
-  };
+  const statusMessage =
+    step === 1
+      ? 'Enter your student ID to unlock your campus portal.'
+      : resolvedAccount
+      ? `OTP sent to ${maskEmail(resolvedAccount.email)}`
+      : 'Check your email for the 6-digit verification code.';
 
+  const navItems = [
+    'Academic Portal',
+    'Course Hub',
+    'Campus Events',
+    'Clubs & Labs',
+    'Admissions',
+  ];
 
-  // ── Forgot Password Handlers ────────────────────────────────
-  const handleSendForgotOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!forgotEmail) {
-      toast.error('Please enter your email');
-      return;
-    }
-    setForgotLoading(true);
-    try {
-      await api.post('/api/forgot-password/', { email: forgotEmail });
-      toast.success('Password reset OTP sent to your email!');
-      setForgotStep('otp');
-    } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Failed to send reset OTP');
-    } finally {
-      setForgotLoading(false);
-    }
-  };
-
-  const handleVerifyForgotOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!forgotOtp) {
-      toast.error('Please enter the 6-digit OTP');
-      return;
-    }
-    setForgotLoading(true);
-    try {
-      await api.post('/api/verify-otp/', { email: forgotEmail, otp: forgotOtp });
-      toast.success('OTP verified successfully!');
-      setForgotStep('reset');
-    } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Invalid OTP code');
-    } finally {
-      setForgotLoading(false);
-    }
-  };
-
-  const handleResetPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newPassword || newPassword.length < 6) {
-      toast.error('Password must be at least 6 characters');
-      return;
-    }
-    setForgotLoading(true);
-    try {
-      await api.post('/api/reset-password/', {
-        email: forgotEmail,
-        otp: forgotOtp,
-        new_password: newPassword,
-      });
-      toast.success('Password reset successfully! Please login.');
-      setShowForgotModal(false);
-      setForgotStep('email');
-      setForgotEmail('');
-      setForgotOtp('');
-      setNewPassword('');
-    } catch (err: any) {
-      toast.error(err.response?.data?.detail || 'Failed to reset password');
-    } finally {
-      setForgotLoading(false);
-    }
-  };
+  const enteredOtp = otpDigits.join('');
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-800 flex items-center justify-center p-4 sm:p-6 lg:p-10 relative overflow-hidden font-sans">
+    <div className="min-h-screen bg-white text-[#1e2623] flex flex-col font-sans">
       <Toaster position="top-right" />
 
-      {/* ── Ambient Background Glow Orbs ──────────────────────────── */}
-      <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-emerald-100/70 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-teal-100/70 rounded-full blur-[140px] pointer-events-none" />
-
-      {/* ── Main Split Container ────────────────────────────────────── */}
-      <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
-
-        {/* ── Left Side: Brand & Feature Highlights ──────────────────── */}
-        <div className="lg:col-span-6 hidden lg:flex flex-col justify-center space-y-8 pr-4">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 p-[1.5px] shadow-sm shadow-emerald-500/20">
-              <div className="w-full h-full rounded-[14px] bg-white flex items-center justify-center">
-                <GraduationCap size={26} className="text-[#059669]" />
-              </div>
+      {/* ── Top Navbar ────────────────────────────────────────────── */}
+      <header className="w-full border-b border-[#edf0ee] bg-white">
+        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+          {/* Brand Logo */}
+          <Link href="/" className="flex items-center gap-2.5 shrink-0">
+            <div className="w-8 h-8 rounded-full flex items-center justify-center text-white bg-[#0b6343]">
+              <GraduationCap size={17} strokeWidth={2.2} />
             </div>
-            <div>
-              <span className="font-black text-2xl tracking-tight text-slate-900">
-                Campus<span className="text-[#059669]">Flow</span>
-              </span>
-              <p className="text-xs font-bold text-emerald-700 tracking-wider uppercase">
-                Academic Operating System
-              </p>
-            </div>
-          </div>
+            <span className="text-[16px] font-bold tracking-tight text-[#1a221f]">
+              CampusFlow <span className="text-[#0b6343]">Nexus</span>
+            </span>
+          </Link>
 
-          <div className="space-y-3">
-            <h1 className="text-4xl lg:text-5xl font-black text-slate-900 leading-tight tracking-tight">
-              Elevate Your <br />
-              <span className="bg-clip-text text-transparent bg-gradient-to-r from-[#059669] via-emerald-600 to-teal-600">
-                College Experience
-              </span>
-            </h1>
-            <p className="text-slate-600 text-sm leading-relaxed max-w-md">
-              Secure institutional access with instant class notes distribution, Groq LPU powered academic AI, and semester-scoped doubt clearing channels.
-            </p>
-          </div>
-
-          {/* Feature Badges */}
-          <div className="space-y-3 pt-2">
-            <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#059669] flex items-center justify-center shrink-0 border border-emerald-100">
-                <Sparkles size={18} />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-slate-900">Sub-Second NexusAI Assistant</p>
-                <p className="text-[11px] text-slate-500">Deep semantic search over verified subject syllabus</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
-              <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center shrink-0 border border-teal-100">
-                <BookOpen size={18} />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-slate-900">Semester-Isolated Study Notes</p>
-                <p className="text-[11px] text-slate-500">Verified syllabus materials and faculty resources</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-xs">
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#059669] flex items-center justify-center shrink-0 border border-emerald-100">
-                <ShieldCheck size={18} />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-slate-900">Strict Role Verification</p>
-                <p className="text-[11px] text-slate-500">Institutional Single Sign-On and security</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs font-bold text-[#059669] pt-1">
-            <span className="w-2 h-2 rounded-full bg-[#059669] animate-pulse" />
-            <span>Campus Network Online • 2026 Academic Edition</span>
-          </div>
-        </div>
-
-        {/* ── Right Side: Modern White + Green Login Card ────────────── */}
-        <div className="lg:col-span-6 w-full">
-          <div className="bg-white rounded-3xl p-6 sm:p-9 border border-slate-200/90 shadow-xl relative overflow-hidden">
-            {/* Top Emerald Accent Strip */}
-            <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-[#059669]" />
-
-            {/* Mobile Header */}
-            <div className="lg:hidden flex items-center gap-2.5 mb-6">
-              <div className="w-9 h-9 rounded-xl bg-[#059669] flex items-center justify-center text-white">
-                <GraduationCap size={20} />
-              </div>
-              <div>
-                <span className="font-extrabold text-lg text-slate-900">CampusFlow</span>
-                <span className="text-[10px] text-emerald-700 block -mt-1 font-bold">Smart College</span>
-              </div>
-            </div>
-
-            <div className="mb-6">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-[#065f46] mb-2 shadow-xs">
-                <ShieldCheck size={13} className="text-[#059669]" />
-                <span>Institutional Portal</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                Sign In to Account
-              </h2>
-              <p className="text-slate-500 text-xs mt-1">
-                Enter your credentials or authenticate via Google OAuth
-              </p>
-            </div>
-
-            {/* Role Switcher Pill */}
-            <div className="grid grid-cols-2 p-1 bg-slate-100/80 border border-slate-200 rounded-2xl mb-6">
+          {/* Center Navigation (Desktop) */}
+          <nav className="hidden lg:flex items-center gap-7 text-[13.5px] font-medium text-[#3b4541]">
+            {navItems.map((item) => (
               <button
+                key={item}
                 type="button"
-                onClick={() => setSelectedRole('student')}
-                className={`py-2 text-xs font-bold rounded-xl transition-all duration-200 flex items-center justify-center gap-2 ${
-                  selectedRole === 'student'
-                    ? 'bg-[#059669] text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+                onClick={() => handleNavClick(item)}
+                className="hover:text-[#0b6343] transition-colors"
               >
-                <GraduationCap size={15} />
-                <span>Student</span>
+                {item}
               </button>
-              <button
-                type="button"
-                onClick={() => setSelectedRole('faculty')}
-                className={`py-2 text-xs font-bold rounded-xl transition-all duration-200 flex items-center justify-center gap-2 ${
-                  selectedRole === 'faculty'
-                    ? 'bg-[#059669] text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <ShieldCheck size={15} />
-                <span>Faculty / Teacher</span>
-              </button>
-            </div>
+            ))}
+          </nav>
 
-            {/* Login Form */}
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                  Username
-                </label>
-                <div className="relative">
-                  <UserIcon size={16} className="absolute left-4 top-3.5 text-slate-400" />
-                  <input
-                    type="text"
-                    required
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Enter your username"
-                    className="w-full bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 rounded-2xl pl-11 pr-4 py-3 text-sm font-medium focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    Password
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setForgotStep('email');
-                      setShowForgotModal(true);
-                    }}
-                    className="text-xs text-[#059669] hover:text-[#047857] transition font-bold"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-                <div className="relative">
-                  <Lock size={16} className="absolute left-4 top-3.5 text-slate-400" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 rounded-2xl pl-11 pr-11 py-3 text-sm font-medium focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-3.5 text-slate-400 hover:text-slate-700 transition"
-                    aria-label="Toggle password visibility"
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-3.5 px-4 rounded-2xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-sm shadow-md shadow-emerald-600/25 hover:shadow-emerald-600/40 transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 size={17} className="animate-spin" />
-                    <span>Signing in...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Sign In as {selectedRole === 'student' ? 'Student' : 'Faculty'}</span>
-                    <ArrowRight size={16} />
-                  </>
-                )}
-              </button>
-            </form>
-
-            {/* Divider */}
-            <div className="relative my-6 text-center">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-200" />
-              </div>
-              <span className="relative px-3 bg-white text-slate-500 text-[11px] font-bold uppercase tracking-wider">
-                Or continue with
-              </span>
-            </div>
-
-            {/* Google OAuth Button */}
+          {/* Right Actions */}
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={handleGoogleButtonClick}
-              className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-sm font-bold text-slate-700 shadow-xs hover:shadow-sm transition"
+              onClick={() => setDevMode((prev) => !prev)}
+              className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
+                devMode
+                  ? 'bg-amber-50 border-amber-200 text-amber-800'
+                  : 'bg-slate-50 border-slate-200 text-slate-500'
+              }`}
+              title="Toggle Frontend Dev Mode OTP preview"
             >
-              <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
-                <path
-                  fill="#4285F4"
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                />
-              </svg>
-              <span>Continue with Google</span>
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  devMode ? 'bg-amber-500' : 'bg-slate-400'
+                }`}
+              />
+              Dev Mode {devMode ? 'ON' : 'OFF'}
             </button>
 
-            {/* Bottom Register Prompt */}
-            <p className="mt-6 text-center text-xs text-slate-500">
-              Don&apos;t have an account?{' '}
-              <Link href="/register" className="font-bold text-[#059669] hover:text-[#047857] transition">
-                Create an account →
-              </Link>
-            </p>
+            <Link
+              href="/register"
+              className="px-4 py-1.5 rounded-full border border-[#d6ddd9] bg-white hover:bg-[#f6f8f7] text-[13px] font-semibold text-[#1e2623] transition"
+            >
+              Register
+            </Link>
           </div>
         </div>
+      </header>
 
-      </div>
-
-      {/* ── Redis Login Email Verification Modal (2FA) ──────────────── */}
-      {showLoginOtpModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full border border-slate-200 shadow-2xl relative">
-            <button
-              onClick={() => setShowLoginOtpModal(false)}
-              className="absolute top-5 right-5 p-1.5 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition"
-            >
-              <X size={20} />
-            </button>
-
-            <div className="flex items-center gap-3 mb-6">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-100 flex items-center justify-center text-[#059669]">
-                <ShieldCheck size={26} />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">Email Verification</h3>
-                <p className="text-xs text-slate-500">Secure two-step verification</p>
-              </div>
+      {/* ── Main Content ──────────────────────────────────────────── */}
+      <main className="flex-1 w-full max-w-[1180px] mx-auto px-5 sm:px-8 py-10 lg:py-16 flex items-center">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Left Column: Heading + Auth Card */}
+          <div className="lg:col-span-5 flex flex-col items-stretch max-w-[400px] w-full mx-auto lg:mx-0">
+            <div className="mb-7">
+              <h1 className="font-serif text-[36px] sm:text-[42px] font-bold tracking-[-0.02em] text-[#1a221f] leading-tight">
+                Sign in
+              </h1>
+              <p className="mt-2.5 text-[14px] text-[#63706b] leading-relaxed">
+                Access your semester notes, NexusAI assistant, and live class
+                doubt rooms.
+              </p>
             </div>
 
-            <p className="text-xs text-slate-600 mb-5 leading-relaxed">
-              We just sent a 6-digit verification code to your registered email{' '}
-              <span className="font-bold text-[#059669] bg-emerald-50 px-1.5 py-0.5 rounded-md border border-emerald-100">
-                {loginMaskedEmail}
-              </span>
-              . Please enter it below to complete sign in.
-            </p>
+            {/* Rounded Auth Card */}
+            <div className="bg-white border border-[#e6ebe8] rounded-2xl p-6 shadow-[0_2px_14px_rgba(15,23,42,0.035)]">
+              {/* Step Header + Progress Dots */}
+              <div className="flex items-center justify-between mb-4">
+                <span className="text-[12.5px] font-semibold text-[#0b6343]">
+                  {step === 1 ? 'Step 1 · Your student ID' : 'Step 2 · Verify OTP'}
+                </span>
 
-            <form onSubmit={handleVerifyLoginOtp} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                  6-Digit Verification Code
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <KeyRound size={18} />
+                <div className="flex items-center gap-1.5" aria-label={`Step ${step} of 2`}>
+                  <span
+                    className={`h-1.5 rounded-full transition-all duration-300 ${
+                      step === 1 ? 'w-5 bg-[#0b6343]' : 'w-1.5 bg-[#d5dcd8]'
+                    }`}
+                  />
+                  <span
+                    className={`h-1.5 rounded-full transition-all duration-300 ${
+                      step === 2 ? 'w-5 bg-[#0b6343]' : 'w-1.5 bg-[#d5dcd8]'
+                    }`}
+                  />
+                </div>
+              </div>
+
+              {step === 1 ? (
+                <>
+                  {/* Step 1 Form: Student ID */}
+                  <form onSubmit={handleContinue} className="space-y-4">
+                    <div>
+                      <label
+                        htmlFor="campus-user-id"
+                        className="block text-[13px] font-semibold text-[#1e2623] mb-2"
+                      >
+                        Your student ID
+                      </label>
+                      <div className="relative">
+                        <IdCard
+                          size={16}
+                          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7c8883]"
+                        />
+                        <input
+                          id="campus-user-id"
+                          type="text"
+                          required
+                          autoComplete="username"
+                          value={userIdInput}
+                          onChange={(e) => setUserIdInput(e.target.value)}
+                          placeholder="CF-2026-CS01"
+                          className="w-full h-11 rounded-lg border border-[#d9e1dd] bg-white pl-10 pr-3.5 text-[14px] text-[#1a221f] placeholder-[#929d99] outline-none transition focus:border-[#0b6343] focus:ring-2 focus:ring-[#0b6343]/15"
+                        />
+                      </div>
+
+                      {devMode && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-[#6a7772]">
+                          <span>Dev IDs:</span>
+                          {['CF-2026-CS01', 'CF-2026-CS02', '1MS22CS001'].map((sample) => (
+                            <button
+                              key={sample}
+                              type="button"
+                              onClick={() => setUserIdInput(sample)}
+                              className="px-2 py-0.5 rounded-md bg-[#f3f6f4] hover:bg-[#e6efea] text-[#35443e] font-mono text-[10.5px] transition"
+                            >
+                              {sample}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="w-full h-11 rounded-lg bg-[#0b6343] hover:bg-[#095237] text-white text-[14px] font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-60 shadow-xs"
+                    >
+                      {loading ? (
+                        <>
+                          <Loader2 size={16} className="animate-spin" />
+                          <span>Sending OTP...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Continue</span>
+                          <ArrowRight size={15} strokeWidth={2.3} />
+                        </>
+                      )}
+                    </button>
+                  </form>
+
+                  <p className="mt-5 text-center text-[12.5px] text-[#6b7773]">
+                    New to CampusFlow?{' '}
+                    <Link
+                      href="/register"
+                      className="font-semibold text-[#0b6343] hover:underline"
+                    >
+                      Create campus account
+                    </Link>
+                  </p>
+                </>
+              ) : (
+                /* ── Step 2: Verify OTP sent to attached email ── */
+                <form onSubmit={handleVerifyOtp} className="space-y-4">
+                  <div className="space-y-1">
+                    <p className="text-[13.5px] font-semibold text-[#1a221f]">
+                      Enter the 6-digit code
+                    </p>
+                    <p className="text-[12.5px] text-[#64706c] leading-relaxed">
+                      We sent a one-time password to{' '}
+                      <span className="font-semibold text-[#1e2623]">
+                        {resolvedAccount
+                          ? maskEmail(resolvedAccount.email)
+                          : ''}
+                      </span>{' '}
+                      linked to ID{' '}
+                      <span className="font-mono text-[12px] font-semibold text-[#1e2623]">
+                        {resolvedAccount?.id}
+                      </span>
+                      .
+                    </p>
                   </div>
-                  <input
-                    type="text"
-                    required
-                    maxLength={6}
-                    autoFocus
-                    value={loginOtp}
-                    onChange={(e) => setLoginOtp(e.target.value.replace(/\D/g, ''))}
-                    placeholder="• • • • • •"
-                    className="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-2xl pl-11 pr-4 py-3 text-lg font-mono tracking-widest text-center outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
-                  />
-                </div>
-              </div>
 
-              <button
-                type="submit"
-                disabled={loginOtpLoading || loginOtp.length < 6}
-                className="w-full py-3.5 rounded-2xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-sm shadow-md transition disabled:opacity-50 flex items-center justify-center gap-2"
-              >
-                {loginOtpLoading ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" />
-                    <span>Verifying Code...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Verify & Continue</span>
-                    <ArrowRight size={16} />
-                  </>
-                )}
-              </button>
-            </form>
+                  {/* Dev Mode OTP Preview Banner */}
+                  {devMode && generatedOtp && (
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200/90 text-[12px]">
+                      <div className="flex items-center gap-2 text-amber-900">
+                        <Sparkles size={13} className="text-amber-600 shrink-0" />
+                        <span>
+                          <span className="font-semibold">DEV OTP:</span>{' '}
+                          <span className="font-mono font-bold tracking-[0.14em]">
+                            {generatedOtp}
+                          </span>
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={handleCopyDevOtp}
+                          className="p-1 rounded hover:bg-amber-100 text-amber-800 transition"
+                          title="Copy OTP"
+                        >
+                          {copiedOtp ? <Check size={13} /> : <Copy size={13} />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleFillDevOtp}
+                          className="px-2 py-0.5 rounded bg-amber-200/70 hover:bg-amber-200 text-amber-950 text-[11px] font-semibold transition"
+                        >
+                          Auto-fill
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
-            <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
-              <button
-                type="button"
-                onClick={handleResendLoginOtp}
-                disabled={loginResendCooldown > 0}
-                className="font-bold text-[#059669] hover:text-[#047857] disabled:text-slate-400 disabled:cursor-not-allowed transition"
-              >
-                {loginResendCooldown > 0 ? `Resend Code (${loginResendCooldown}s)` : 'Resend Code'}
-              </button>
+                  {/* 6-Box OTP Input */}
+                  <div className="grid grid-cols-6 gap-2">
+                    {otpDigits.map((digit, index) => (
+                      <input
+                        key={index}
+                        ref={(el) => {
+                          otpRefs.current[index] = el;
+                        }}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={digit}
+                        onChange={(e) => handleOtpChange(index, e.target.value)}
+                        onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                        aria-label={`OTP digit ${index + 1}`}
+                        className="h-12 w-full rounded-lg border border-[#d6deda] bg-white text-center font-mono text-[18px] font-semibold text-[#1a221f] outline-none transition focus:border-[#0b6343] focus:ring-2 focus:ring-[#0b6343]/15"
+                      />
+                    ))}
+                  </div>
 
-              <button
-                type="button"
-                onClick={() => setShowLoginOtpModal(false)}
-                className="text-slate-500 hover:text-slate-800 transition"
-              >
-                Cancel / Back
-              </button>
+                  <button
+                    type="submit"
+                    disabled={loading || enteredOtp.length < 6}
+                    className="w-full h-11 rounded-lg bg-[#0b6343] hover:bg-[#095237] text-white text-[14px] font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-55"
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin" />
+                        <span>Verifying...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Verify &amp; Sign in</span>
+                        <ArrowRight size={15} strokeWidth={2.3} />
+                      </>
+                    )}
+                  </button>
+
+                  <div className="pt-1 flex items-center justify-between text-[12px]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStep(1);
+                        setOtpDigits(['', '', '', '', '', '']);
+                      }}
+                      className="inline-flex items-center gap-1 text-[#63706b] hover:text-[#1a221f] font-medium transition"
+                    >
+                      <ArrowLeft size={13} />
+                      <span>Change student ID</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleResendOtp}
+                      disabled={resendCooldown > 0}
+                      className="inline-flex items-center gap-1 font-semibold text-[#0b6343] hover:text-[#095237] disabled:text-[#98a39f] disabled:cursor-not-allowed transition-colors"
+                    >
+                      <RefreshCw size={12} />
+                      <span>
+                        {resendCooldown > 0
+                          ? `Resend in ${resendCooldown}s`
+                          : 'Resend OTP'}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+
+          {/* Right Column: Interactive Student Crew Illustration */}
+          <div className="lg:col-span-7 w-full">
+            <div className="hidden lg:block">
+              <StudentCrewArt
+                statusMessage={statusMessage}
+                onSelectCharacter={handleCharacterSelect}
+              />
+            </div>
+
+            {/* Mobile compact illustration below card */}
+            <div className="lg:hidden max-w-[400px] mx-auto">
+              <StudentCrewArt
+                statusMessage={statusMessage}
+                onSelectCharacter={handleCharacterSelect}
+                compact
+              />
             </div>
           </div>
         </div>
-      )}
+      </main>
 
-      {/* ── Forgot Password Modal ───────────────────────────────────── */}
-      {showForgotModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full border border-slate-200 shadow-2xl relative">
+      {/* ── Footer ────────────────────────────────────────────────── */}
+      <footer className="w-full border-t border-[#edf0ee] bg-white">
+        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between text-[12px] text-[#75827d]">
+          <span>CampusFlow Nexus Student Portal</span>
+          <div className="flex items-center gap-5">
             <button
-              onClick={() => setShowForgotModal(false)}
-              className="absolute top-5 right-5 p-1.5 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition"
+              type="button"
+              onClick={() => handleNavClick('Admissions Help')}
+              className="hover:text-[#1e2623] transition"
             >
-              <X size={18} />
+              Admissions Help
             </button>
-
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-[#059669] border border-emerald-200 flex items-center justify-center">
-                <KeyRound size={20} />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">Reset Password</h3>
-                <p className="text-xs text-slate-500">Step {forgotStep === 'email' ? '1 of 3' : forgotStep === 'otp' ? '2 of 3' : '3 of 3'}</p>
-              </div>
-            </div>
-
-            {forgotStep === 'email' && (
-              <form onSubmit={handleSendForgotOtp} className="space-y-4">
-                <p className="text-xs text-slate-600">
-                  Enter your registered email address and we&apos;ll send you a 6-digit verification code.
-                </p>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">Email Address</label>
-                  <input
-                    type="email"
-                    required
-                    value={forgotEmail}
-                    onChange={(e) => setForgotEmail(e.target.value)}
-                    placeholder="user@gmail.com"
-                    className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-4 py-2.5 text-sm outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={forgotLoading}
-                  className="w-full py-3 rounded-2xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-xs shadow-md transition disabled:opacity-50"
-                >
-                  {forgotLoading ? 'Sending Code...' : 'Send Verification OTP'}
-                </button>
-              </form>
-            )}
-
-            {forgotStep === 'otp' && (
-              <form onSubmit={handleVerifyForgotOtp} className="space-y-4">
-                <p className="text-xs text-slate-600">
-                  Enter the 6-digit OTP code sent to <span className="text-[#059669] font-bold">{forgotEmail}</span>:
-                </p>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">6-Digit OTP</label>
-                  <input
-                    type="text"
-                    maxLength={6}
-                    required
-                    value={forgotOtp}
-                    onChange={(e) => setForgotOtp(e.target.value)}
-                    placeholder="123456"
-                    className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-4 py-2.5 text-sm text-center font-mono tracking-widest outline-none focus:bg-white focus:border-emerald-500"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={forgotLoading}
-                  className="w-full py-3 rounded-2xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-xs shadow-md transition disabled:opacity-50"
-                >
-                  {forgotLoading ? 'Verifying...' : 'Verify OTP Code'}
-                </button>
-              </form>
-            )}
-
-            {forgotStep === 'reset' && (
-              <form onSubmit={handleResetPassword} className="space-y-4">
-                <p className="text-xs text-slate-600">
-                  Enter your new password below (minimum 6 characters):
-                </p>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">New Password</label>
-                  <input
-                    type="password"
-                    required
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-2xl px-4 py-2.5 text-sm outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={forgotLoading}
-                  className="w-full py-3 rounded-2xl bg-[#059669] hover:bg-[#047857] text-white font-bold text-xs shadow-md transition disabled:opacity-50"
-                >
-                  {forgotLoading ? 'Saving...' : 'Set New Password & Login'}
-                </button>
-              </form>
-            )}
+            <button
+              type="button"
+              onClick={() => handleNavClick('Privacy Policy')}
+              className="hover:text-[#1e2623] transition"
+            >
+              Privacy Policy
+            </button>
           </div>
         </div>
-      )}
-
-
+      </footer>
     </div>
   );
 }
