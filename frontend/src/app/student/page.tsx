@@ -241,13 +241,13 @@ export default function StudentDashboard() {
   const displayUsn = user?.usn || 'USN 569';
 
   return (
-    <div className="min-h-screen bg-white text-[#141e1a] flex flex-col font-sans">
+    <div className="min-h-screen bg-white text-[#141e1a] flex flex-col font-sans pb-16 md:pb-0">
       <Navbar />
       <Toaster position="top-right" />
 
       {/* ── Editorial Welcome Hero Band ──────────────────────────────── */}
       <section className="bg-[#f8faf9] border-b border-[#e7ece9]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-9 sm:py-10">
+        <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-7 sm:py-10">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div className="space-y-2.5 max-w-2xl">
               <div className="flex flex-wrap items-center gap-2.5 text-[12.5px] font-medium text-[#5a6862]">
@@ -316,8 +316,8 @@ export default function StudentDashboard() {
       </section>
 
       {/* ── Main 2-Column Content ────────────────────────────────────── */}
-      <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-9 flex-1">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+      <main className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-7 sm:py-9 flex-1">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           {/* ── Left Column: Semester Subjects ─────────────────────── */}
           <div className="lg:col-span-8">
             <div className="flex items-center justify-between pb-4 border-b border-[#e7ece9]">
@@ -384,13 +384,22 @@ export default function StudentDashboard() {
                     {/* Creature Illustration (changes color on hover) */}
                     <div
                       onClick={() => handleOpenSubjectNotes(sub.id)}
-                      className="shrink-0 hidden sm:block"
+                      className="shrink-0"
                       title={`Hover to light up · Click to view ${sub.sub_code} notes`}
                     >
-                      <DashboardCreature
-                        variant={variant}
-                        isHovered={hoveredRow === idx}
-                      />
+                      <div className="sm:hidden">
+                        <DashboardCreature
+                          variant={variant}
+                          size="sm"
+                          isHovered={hoveredRow === idx}
+                        />
+                      </div>
+                      <div className="hidden sm:block">
+                        <DashboardCreature
+                          variant={variant}
+                          isHovered={hoveredRow === idx}
+                        />
+                      </div>
                     </div>
                   </div>
                 );
@@ -589,8 +598,8 @@ export default function StudentDashboard() {
       </main>
 
       {/* ── Footer ───────────────────────────────────────────────────── */}
-      <footer className="border-t border-[#e7ece9] mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[#6b7873]">
+      <footer className="border-t border-[#e7ece9] mt-10">
+        <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[#6b7873]">
           <span>CampusFlow · Academic Portal</span>
           <span>Semester {registeredSem} · Computer Science</span>
         </div>
@@ -600,7 +609,7 @@ export default function StudentDashboard() {
       <Link
         href="/ai-assistant"
         title="Open NexusAI Study Assistant"
-        className="fixed bottom-6 right-6 z-40 flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#0b6343] hover:bg-[#084c33] text-white font-semibold text-xs shadow-lg hover:scale-105 transition-all group"
+        className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-40 flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#0b6343] hover:bg-[#084c33] text-white font-semibold text-xs shadow-lg hover:scale-105 transition-all group"
       >
         <Sparkles size={15} className="text-emerald-200 group-hover:rotate-12 transition-transform" />
         <span>Ask NexusAI</span>

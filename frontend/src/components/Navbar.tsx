@@ -52,8 +52,9 @@ export default function Navbar() {
   const initial = username.charAt(0).toUpperCase();
 
   return (
+    <>
     <nav className="sticky top-0 z-50 w-full bg-white border-b border-[#e7ece9] transition-all duration-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-14">
         <div className="flex items-center justify-between h-16">
           
           {/* ── Brand Logo ────────────────────────────────────────────── */}
@@ -289,5 +290,41 @@ export default function Navbar() {
         userName={username}
       />
     </nav>
+
+    {/* ── Sticky Mobile Bottom Navigation Bar ─────────────────────── */}
+    <div className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-[#e7ece9] px-2 py-1.5 shadow-[0_-2px_10px_rgba(0,0,0,0.04)]">
+      <div className="grid grid-cols-5 gap-1">
+        {[
+          { name: 'Dashboard', href: dashboardLink, icon: Layers },
+          { name: 'Classrooms', href: '/classroom', icon: GraduationCap },
+          { name: isFaculty ? 'Uploads' : 'Notes', href: isFaculty ? '/my-uploads' : '/student', icon: BookOpen },
+          { name: 'Notices', href: '/notices', icon: Bell },
+          { name: 'AI', href: '/ai-assistant', icon: Sparkles },
+        ].map((item) => {
+          const Icon = item.icon;
+          const isActive =
+            item.name === 'Dashboard'
+              ? pathname === dashboardLink
+              : item.name === 'Notes'
+              ? pathname === '/my-uploads'
+              : pathname === item.href;
+          return (
+            <Link
+              key={item.name}
+              href={item.href}
+              className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[10.5px] font-medium transition ${
+                isActive
+                  ? 'text-[#0b6343] bg-[#eef6f2] font-semibold'
+                  : 'text-[#5a6862] hover:text-[#141e1a]'
+              }`}
+            >
+              <Icon size={17} strokeWidth={isActive ? 2.2 : 1.8} />
+              <span className="mt-0.5 truncate max-w-full">{item.name}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+    </>
   );
 }

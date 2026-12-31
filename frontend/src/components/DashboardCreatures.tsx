@@ -52,12 +52,14 @@ const CREATURE_PALETTES: Record<CreatureVariant, CreaturePalette> = {
 interface DashboardCreatureProps {
   variant: CreatureVariant;
   isHovered?: boolean;
+  size?: 'sm' | 'md';
   className?: string;
 }
 
 export default function DashboardCreature({
   variant,
   isHovered: externalHover,
+  size = 'md',
   className = '',
 }: DashboardCreatureProps) {
   const [internalHover, setInternalHover] = useState(false);
@@ -71,6 +73,17 @@ export default function DashboardCreature({
   const fillAccent = active ? palette.accent : '#232c28';
   const dotFill = active ? palette.primary : '#64706b';
 
+  const sizeClass =
+    size === 'sm'
+      ? variant === 'hoodie-peeking'
+        ? 'w-[56px] h-[54px]'
+        : 'w-[56px] h-[48px]'
+      : variant === 'hoodie-peeking'
+      ? 'w-[104px] h-[98px]'
+      : variant === 'resource-hood'
+      ? 'w-[96px] h-[90px]'
+      : 'w-[104px] h-[86px]';
+
   const commonProps = {
     onMouseEnter: () => setInternalHover(true),
     onMouseLeave: () => setInternalHover(false),
@@ -82,7 +95,7 @@ export default function DashboardCreature({
   if (variant === 'beanie-coffee') {
     return (
       <div {...commonProps} aria-hidden="true">
-        <svg viewBox="0 0 116 96" className="w-[104px] h-[86px] overflow-visible">
+        <svg viewBox="0 0 116 96" className={`${sizeClass} overflow-visible`}>
           <g style={{ transition: 'all 250ms ease' }}>
             {/* Coffee cup & steam */}
             <path
@@ -163,7 +176,7 @@ export default function DashboardCreature({
   if (variant === 'bob-headphones') {
     return (
       <div {...commonProps} aria-hidden="true">
-        <svg viewBox="0 0 116 96" className="w-[104px] h-[86px] overflow-visible">
+        <svg viewBox="0 0 116 96" className={`${sizeClass} overflow-visible`}>
           <g style={{ transition: 'all 250ms ease' }}>
             {/* Hair / hood */}
             <path
@@ -233,7 +246,7 @@ export default function DashboardCreature({
   if (variant === 'hoodie-peeking') {
     return (
       <div {...commonProps} aria-hidden="true">
-        <svg viewBox="0 0 116 112" className="w-[104px] h-[98px] overflow-visible">
+        <svg viewBox="0 0 116 112" className={`${sizeClass} overflow-visible`}>
           <g style={{ transition: 'all 250ms ease' }}>
             {/* Tall cat-ear hoodie */}
             <path
@@ -296,7 +309,7 @@ export default function DashboardCreature({
   if (variant === 'cap-minimal') {
     return (
       <div {...commonProps} aria-hidden="true">
-        <svg viewBox="0 0 116 96" className="w-[104px] h-[86px] overflow-visible">
+        <svg viewBox="0 0 116 96" className={`${sizeClass} overflow-visible`}>
           <g style={{ transition: 'all 250ms ease' }}>
             {/* Head + cap/hairline */}
             <circle cx="64" cy="28" r="13.5" fill="#ffffff" stroke={stroke} strokeWidth="1.8" />
@@ -340,7 +353,7 @@ export default function DashboardCreature({
   // 'resource-hood' (for Resource Hub card)
   return (
     <div {...commonProps} aria-hidden="true">
-      <svg viewBox="0 0 112 104" className="w-[96px] h-[90px] overflow-visible">
+      <svg viewBox="0 0 112 104" className={`${sizeClass} overflow-visible`}>
         <g style={{ transition: 'all 250ms ease' }}>
           {/* Outer hood */}
           <path
