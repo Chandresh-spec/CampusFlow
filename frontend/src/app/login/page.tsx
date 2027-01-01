@@ -10,148 +10,47 @@ import {
   ArrowLeft,
   Loader2,
   IdCard,
+  Lock,
+  Eye,
+  EyeOff,
+  RefreshCw,
+  ShieldAlert,
+  Sparkles,
   Copy,
   Check,
-  Sparkles,
-  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import api from '../../lib/api';
+import { parseRetryAfter } from '../../lib/device';
 import StudentCrewArt, {
   StudentCharacter,
 } from '../../components/StudentCrewArt';
 
-interface DirectoryEntry {
-  id: string;
-  name: string;
-  email: string;
-  role: 'student' | 'faculty';
-  sem?: number;
-  department?: string;
-}
-
-// Dev Mode frontend directory mapping Student / Faculty IDs to their attached email
-const DEV_DIRECTORY: Record<string, DirectoryEntry> = {
-  'CF-2026-CS01': {
-    id: 'CF-2026-CS01',
-    name: 'Aarav Sharma',
-    email: 'aarav.sharma@nexuscampus.edu',
-    role: 'student',
-    sem: 5,
-  },
-  'CF-2026-CS02': {
-    id: 'CF-2026-CS02',
-    name: 'Priya Nair',
-    email: 'priya.nair@nexuscampus.edu',
-    role: 'student',
-    sem: 5,
-  },
-  'CF-2026-EC03': {
-    id: 'CF-2026-EC03',
-    name: 'Kabir Verma',
-    email: 'kabir.verma@nexuscampus.edu',
-    role: 'student',
-    sem: 6,
-  },
-  'CF-2026-CS04': {
-    id: 'CF-2026-CS04',
-    name: 'Rohan Kulkarni',
-    email: 'rohan.k@nexuscampus.edu',
-    role: 'student',
-    sem: 3,
-  },
-  'CF-2026-AI05': {
-    id: 'CF-2026-AI05',
-    name: 'Meera Iyer',
-    email: 'meera.iyer@nexuscampus.edu',
-    role: 'student',
-    sem: 5,
-  },
-  '1MS22CS001': {
-    id: '1MS22CS001',
-    name: 'Rahul',
-    email: 'rahul@nexuscampus.edu',
-    role: 'student',
-    sem: 4,
-  },
-  'FAC-CS-101': {
-    id: 'FAC-CS-101',
-    name: 'Prof. Sharma',
-    email: 'prof.sharma@nexuscampus.edu',
-    role: 'faculty',
-    department: 'Computer Science',
-  },
-  'FAC-AI-204': {
-    id: 'FAC-AI-204',
-    name: 'Dr. Ananya Rao',
-    email: 'dr.ananya@nexuscampus.edu',
-    role: 'faculty',
-    department: 'AI & ML',
-  },
-  'TA-CS-012': {
-    id: 'TA-CS-012',
-    name: 'Vikram Deshmukh',
-    email: 'ta.vikram@nexuscampus.edu',
-    role: 'faculty',
-    department: 'Teaching Assistant',
-  },
-};
-
-function maskEmail(email: string): string {
-  const [local, domain] = email.split('@');
-  if (!domain) return email;
-  if (local.length <= 2) return `${local[0]}***@${domain}`;
-  return `${local.slice(0, 2)}***${local.slice(-1)}@${domain}`;
-}
-
-function generateDevOtp(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
-}
-
-function createMockJwt(payload: Record<string, any>): string {
-  const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-  const body = btoa(
-    JSON.stringify({
-      ...payload,
-      exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24,
-    })
-  );
-  return `${header}.${body}.dev_signature`;
-}
-
-function resolveAccountFromId(
-  rawId: string,
-  role: 'student' | 'faculty'
-): DirectoryEntry {
-  const cleanId = rawId.trim().toUpperCase();
-  if (DEV_DIRECTORY[cleanId]) {
-    return DEV_DIRECTORY[cleanId];
-  }
-  const safeLocal = cleanId.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return {
-    id: cleanId,
-    name: role === 'student' ? `Student ${cleanId}` : `Faculty ${cleanId}`,
-    email: `${safeLocal || 'user'}@nexuscampus.edu`,
-    role,
-    sem: role === 'student' ? 1 : undefined,
-  };
+interface PendingLogin {
+  userId: number;
+  studentId?: string | null;
+  username: string;
+  maskedEmail: string;
 }
 
 export default function Login() {
   const router = useRouter();
   const { login } = useAuth();
 
-  // Auth Flow State (Frontend Dev Mode)
-  const [devMode, setDevMode] = useState(true);
   const [step, setStep] = useState<1 | 2>(1);
-  const [userIdInput, setUserIdInput] = useState('');
+  const [studentIdInput, setStudentIdInput] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [rateLimitMsg, setRateLimitMsg] = useState<string | null>(null);
+  const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
 
-  // Step 2 OTP State
-  const [resolvedAccount, setResolvedAccount] = useState<DirectoryEntry | null>(null);
-  const [generatedOtp, setGeneratedOtp] = useState('');
+  // Step 2 OTP state
+  const [pendingLogin, setPendingLogin] = useState<PendingLogin | null>(null);
+  const [devOtp, setDevOtp] = useState<string | null>(null);
+  const [copiedOtp, setCopiedOtp] = useState(false);
   const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [resendCooldown, setResendCooldown] = useState(0);
-  const [copiedOtp, setCopiedOtp] = useState(false);
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   useEffect(() => {
@@ -162,48 +61,90 @@ export default function Login() {
     return () => clearInterval(timer);
   }, [resendCooldown]);
 
+  useEffect(() => {
+    if (rateLimitSeconds <= 0) return;
+    const timer = setInterval(() => {
+      setRateLimitSeconds((prev) => {
+        if (prev <= 1) {
+          setRateLimitMsg(null);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [rateLimitSeconds]);
+
   const handleCharacterSelect = (character: StudentCharacter) => {
-    // Convenience: clicking a student character in step 1 suggests their sample ID if input is empty
-    if (step === 1 && !userIdInput.trim()) {
-      setUserIdInput(character.sampleId);
+    if (step === 1 && !studentIdInput.trim()) {
+      setStudentIdInput(character.sampleId);
     }
   };
 
   const handleContinue = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = userIdInput.trim();
-    if (!trimmed) {
+    const idTrimmed = studentIdInput.trim();
+    if (!idTrimmed) {
       toast.error('Please enter your Student ID');
+      return;
+    }
+    if (!password) {
+      toast.error('Please enter your password');
       return;
     }
 
     setLoading(true);
-    // Simulate quick lookup + OTP dispatch in frontend dev mode (no backend call)
-    await new Promise((resolve) => setTimeout(resolve, 420));
+    setRateLimitMsg(null);
 
-    const account = resolveAccountFromId(trimmed, 'student');
-    const otp = generateDevOtp();
-
-    setResolvedAccount(account);
-    setGeneratedOtp(otp);
-    setOtpDigits(['', '', '', '', '', '']);
-    setResendCooldown(30);
-    setStep(2);
-    setLoading(false);
-
-    const masked = maskEmail(account.email);
-    if (devMode) {
-      console.info(
-        `[DEV MODE] ID: ${account.id} -> Attached email: ${account.email} | OTP: ${otp}`
-      );
-      toast.success(`DEV MODE · OTP ${otp} sent to ${masked}`, {
-        duration: 5000,
+    try {
+      const res = await api.post('/api/login/', {
+        student_id: idTrimmed.toUpperCase(),
+        username: idTrimmed,
+        password,
       });
-    } else {
-      toast.success(`Verification code sent to ${masked}`);
-    }
 
-    setTimeout(() => otpRefs.current[0]?.focus(), 100);
+      const data = res.data;
+      if (data?.requires_otp) {
+        const cooldown = Number(data.resend_after || 60);
+        setPendingLogin({
+          userId: data.user_id,
+          studentId: data.student_id || idTrimmed.toUpperCase(),
+          username: data.username || idTrimmed,
+          maskedEmail: data.email || 'your registered email',
+        });
+        setOtpDigits(['', '', '', '', '', '']);
+        setDevOtp(data.dev_otp || null);
+        setResendCooldown(cooldown);
+        setStep(2);
+        toast.success(
+          data.dev_otp
+            ? `DEV OTP: ${data.dev_otp} (sent to ${data.email})`
+            : data.message || `Verification code sent to ${data.email}`,
+          { duration: data.dev_otp ? 6000 : 4000 }
+        );
+        setTimeout(() => otpRefs.current[0]?.focus(), 100);
+      } else if (data?.tokens?.access) {
+        login(data.user, data.tokens.access, data.tokens.refresh);
+        toast.success(`Welcome back, ${data.user.username}!`);
+        router.push(data.user.role?.toLowerCase() === 'student' ? '/student' : '/teacher');
+      }
+    } catch (err: any) {
+      const status = err?.response?.status;
+      const detail = err?.response?.data?.detail || 'Unable to sign in. Please try again.';
+      if (status === 429) {
+        const retryAfter = parseRetryAfter(err) || 60;
+        setRateLimitMsg(detail);
+        setRateLimitSeconds(retryAfter);
+        toast.error(detail, { duration: 5000 });
+      } else if (status === 403) {
+        setRateLimitMsg(detail);
+        toast.error(detail, { duration: 5000 });
+      } else {
+        toast.error(detail);
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleOtpChange = (index: number, value: string) => {
@@ -215,7 +156,6 @@ export default function Login() {
       return;
     }
 
-    // Handle paste of full 6-digit OTP
     if (clean.length > 1) {
       const pasted = clean.slice(0, 6).split('');
       const next = ['', '', '', '', '', ''];
@@ -223,8 +163,7 @@ export default function Login() {
         next[i] = d;
       });
       setOtpDigits(next);
-      const focusIdx = Math.min(pasted.length, 5);
-      otpRefs.current[focusIdx]?.focus();
+      otpRefs.current[Math.min(pasted.length, 5)]?.focus();
       return;
     }
 
@@ -236,182 +175,115 @@ export default function Login() {
     }
   };
 
-  const handleOtpKeyDown = (
-    index: number,
-    e: React.KeyboardEvent<HTMLInputElement>
-  ) => {
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
       otpRefs.current[index - 1]?.focus();
     }
   };
 
-  const handleFillDevOtp = () => {
-    if (!generatedOtp) return;
-    setOtpDigits(generatedOtp.split(''));
-    otpRefs.current[5]?.focus();
-  };
-
-  const handleCopyDevOtp = async () => {
-    if (!generatedOtp) return;
-    try {
-      await navigator.clipboard.writeText(generatedOtp);
-      setCopiedOtp(true);
-      toast.success('Dev OTP copied');
-      setTimeout(() => setCopiedOtp(false), 1500);
-    } catch {
-      handleFillDevOtp();
-    }
-  };
-
   const handleResendOtp = async () => {
-    if (resendCooldown > 0 || !resolvedAccount) return;
-    const otp = generateDevOtp();
-    setGeneratedOtp(otp);
-    setOtpDigits(['', '', '', '', '', '']);
-    setResendCooldown(30);
-    const masked = maskEmail(resolvedAccount.email);
-    if (devMode) {
-      console.info(
-        `[DEV MODE RESEND] ID: ${resolvedAccount.id} -> ${resolvedAccount.email} | OTP: ${otp}`
-      );
-      toast.success(`DEV MODE · New OTP ${otp} sent to ${masked}`, {
-        duration: 5000,
+    if (resendCooldown > 0 || !pendingLogin) return;
+    setRateLimitMsg(null);
+    try {
+      const res = await api.post('/api/resend-login-otp/', {
+        user_id: pendingLogin.userId,
+        student_id: pendingLogin.studentId || undefined,
       });
-    } else {
-      toast.success(`New verification code sent to ${masked}`);
+      const cooldown = Number(res.data?.resend_after || 60);
+      setResendCooldown(cooldown);
+      setOtpDigits(['', '', '', '', '', '']);
+      setDevOtp(res.data?.dev_otp || null);
+      toast.success(
+        res.data?.dev_otp
+          ? `DEV OTP: ${res.data.dev_otp} (sent to ${pendingLogin.maskedEmail})`
+          : res.data?.message || `New code sent to ${pendingLogin.maskedEmail}`,
+        { duration: res.data?.dev_otp ? 6000 : 4000 }
+      );
+      otpRefs.current[0]?.focus();
+    } catch (err: any) {
+      const status = err?.response?.status;
+      const detail = err?.response?.data?.detail || 'Failed to resend code';
+      if (status === 429) {
+        const wait = parseRetryAfter(err) || 60;
+        setResendCooldown(Math.max(resendCooldown, wait));
+        setRateLimitMsg(detail);
+        setRateLimitSeconds(wait);
+      }
+      toast.error(detail);
     }
-    otpRefs.current[0]?.focus();
   };
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     const entered = otpDigits.join('');
     if (entered.length < 6) {
-      toast.error('Please enter the 6-digit OTP code');
+      toast.error('Please enter the 6-digit verification code');
       return;
     }
-
-    if (!resolvedAccount) return;
+    if (!pendingLogin) return;
 
     setLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 420));
-
-    if (entered !== generatedOtp) {
+    setRateLimitMsg(null);
+    try {
+      const res = await api.post('/api/verify-login-otp/', {
+        user_id: pendingLogin.userId,
+        otp: entered,
+      });
+      const { user, tokens } = res.data;
+      login(user, tokens.access, tokens.refresh);
+      toast.success(`Welcome back, ${user.username}!`);
+      if (user.is_profile_completed === false) {
+        router.push('/profile');
+      } else if (user.role?.toLowerCase() === 'student') {
+        router.push('/student');
+      } else {
+        router.push('/teacher');
+      }
+    } catch (err: any) {
+      const status = err?.response?.status;
+      const detail = err?.response?.data?.detail || 'Invalid or expired verification code';
+      if (status === 429) {
+        const wait = parseRetryAfter(err) || 60;
+        setRateLimitMsg(detail);
+        setRateLimitSeconds(wait);
+      }
+      toast.error(detail);
+    } finally {
       setLoading(false);
-      toast.error('Invalid OTP code. Please check and try again.');
-      return;
     }
-
-    // Complete frontend Dev Mode sign-in without touching the backend
-    const mockUser = {
-      id: resolvedAccount.id,
-      username: resolvedAccount.name,
-      email: resolvedAccount.email,
-      role: resolvedAccount.role,
-      usn: resolvedAccount.role === 'student' ? resolvedAccount.id : undefined,
-      sem: resolvedAccount.sem || 1,
-      is_profile_completed: true,
-      dev_mode: true,
-    };
-
-    const access = createMockJwt({
-      sub: resolvedAccount.id,
-      role: resolvedAccount.role,
-    });
-    const refresh = createMockJwt({
-      sub: resolvedAccount.id,
-      type: 'refresh',
-    });
-
-    login(mockUser, access, refresh);
-    toast.success(`Welcome to CampusFlow, ${resolvedAccount.name}!`);
-
-    if (resolvedAccount.role === 'student') {
-      router.push('/student');
-    } else {
-      router.push('/teacher');
-    }
-  };
-
-  const handleNavClick = (label: string) => {
-    toast(`${label} — coming soon`, { icon: 'ℹ️' });
   };
 
   const statusMessage =
     step === 1
-      ? 'Enter your student ID to unlock your campus portal.'
-      : resolvedAccount
-      ? `OTP sent to ${maskEmail(resolvedAccount.email)}`
-      : 'Check your email for the 6-digit verification code.';
-
-  const navItems = [
-    'Academic Portal',
-    'Course Hub',
-    'Campus Events',
-    'Clubs & Labs',
-    'Admissions',
-  ];
+      ? 'Sign in with your registered Student ID & password.'
+      : pendingLogin
+      ? `Verification code sent to ${pendingLogin.maskedEmail}`
+      : 'Check your email for the 6-digit code.';
 
   const enteredOtp = otpDigits.join('');
 
   return (
-    <div className="min-h-screen bg-white text-[#1e2623] flex flex-col font-sans">
+    <div className="min-h-screen bg-[#f5f7f6] text-[#111b17] flex flex-col font-sans">
       <Toaster position="top-right" />
 
       {/* ── Top Navbar ────────────────────────────────────────────── */}
-      <header className="w-full border-b border-[#edf0ee] bg-white">
+      <header className="w-full border-b border-[#e3e9e5] bg-white">
         <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
-          {/* Brand Logo */}
           <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="w-8 h-8 rounded-full flex items-center justify-center text-white bg-[#0b6343]">
-              <GraduationCap size={17} strokeWidth={2.2} />
+            <div className="w-8 h-8 rounded-lg bg-[#064e34] text-white flex items-center justify-center font-bold text-xs">
+              CF
             </div>
-            <span className="text-[16px] font-bold tracking-tight text-[#1a221f]">
-              CampusFlow <span className="text-[#0b6343]">Nexus</span>
+            <span className="text-[16px] font-bold tracking-tight text-[#111b17]">
+              CampusFlow
             </span>
           </Link>
 
-          {/* Center Navigation (Desktop) */}
-          <nav className="hidden lg:flex items-center gap-7 text-[13.5px] font-medium text-[#3b4541]">
-            {navItems.map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => handleNavClick(item)}
-                className="hover:text-[#0b6343] transition-colors"
-              >
-                {item}
-              </button>
-            ))}
-          </nav>
-
-          {/* Right Actions */}
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setDevMode((prev) => !prev)}
-              className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
-                devMode
-                  ? 'bg-amber-50 border-amber-200 text-amber-800'
-                  : 'bg-slate-50 border-slate-200 text-slate-500'
-              }`}
-              title="Toggle Frontend Dev Mode OTP preview"
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  devMode ? 'bg-amber-500' : 'bg-slate-400'
-                }`}
-              />
-              Dev Mode {devMode ? 'ON' : 'OFF'}
-            </button>
-
-            <Link
-              href="/register"
-              className="px-4 py-1.5 rounded-full border border-[#d6ddd9] bg-white hover:bg-[#f6f8f7] text-[13px] font-semibold text-[#1e2623] transition"
-            >
-              Register
-            </Link>
-          </div>
+          <Link
+            href="/register"
+            className="px-4 py-1.5 rounded-full border border-[#d6ddd9] bg-white hover:bg-[#eef4f1] hover:border-[#064e34]/40 text-[13px] font-semibold text-[#111b17] transition"
+          >
+            Register
+          </Link>
         </div>
       </header>
 
@@ -419,93 +291,122 @@ export default function Login() {
       <main className="flex-1 w-full max-w-[1180px] mx-auto px-5 sm:px-8 py-10 lg:py-16 flex items-center">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left Column: Heading + Auth Card */}
-          <div className="lg:col-span-5 flex flex-col items-stretch max-w-[400px] w-full mx-auto lg:mx-0">
-            <div className="mb-7">
-              <h1 className="font-serif text-[36px] sm:text-[42px] font-bold tracking-[-0.02em] text-[#1a221f] leading-tight">
+          <div className="lg:col-span-5 flex flex-col items-stretch max-w-[420px] w-full mx-auto lg:mx-0">
+            <div className="mb-6">
+              <h1 className="text-[34px] sm:text-[40px] font-bold tracking-tight text-[#111b17] leading-tight">
                 Sign in
               </h1>
-              <p className="mt-2.5 text-[14px] text-[#63706b] leading-relaxed">
-                Access your semester notes, NexusAI assistant, and live class
-                doubt rooms.
+              <p className="mt-2 text-[14px] text-[#55635d] leading-relaxed">
+                Enter your Student ID and password. We&apos;ll email a 6-digit verification code to your registered email.
               </p>
             </div>
 
-            {/* Rounded Auth Card */}
-            <div className="bg-white border border-[#e6ebe8] rounded-2xl p-6 shadow-[0_2px_14px_rgba(15,23,42,0.035)]">
+            <div className="bg-white border border-[#e3e9e5] rounded-2xl p-6 shadow-[0_2px_14px_rgba(15,23,42,0.035)]">
               {/* Step Header + Progress Dots */}
               <div className="flex items-center justify-between mb-4">
-                <span className="text-[12.5px] font-semibold text-[#0b6343]">
-                  {step === 1 ? 'Step 1 · Your student ID' : 'Step 2 · Verify OTP'}
+                <span className="text-[12.5px] font-semibold text-[#064e34]">
+                  {step === 1 ? 'Step 1 · Student ID & Password' : 'Step 2 · Verify Email OTP'}
                 </span>
 
                 <div className="flex items-center gap-1.5" aria-label={`Step ${step} of 2`}>
                   <span
                     className={`h-1.5 rounded-full transition-all duration-300 ${
-                      step === 1 ? 'w-5 bg-[#0b6343]' : 'w-1.5 bg-[#d5dcd8]'
+                      step === 1 ? 'w-5 bg-[#064e34]' : 'w-1.5 bg-[#d5dcd8]'
                     }`}
                   />
                   <span
                     className={`h-1.5 rounded-full transition-all duration-300 ${
-                      step === 2 ? 'w-5 bg-[#0b6343]' : 'w-1.5 bg-[#d5dcd8]'
+                      step === 2 ? 'w-5 bg-[#064e34]' : 'w-1.5 bg-[#d5dcd8]'
                     }`}
                   />
                 </div>
               </div>
 
+              {/* Rate-limit / Verification Alert */}
+              {rateLimitMsg && (
+                <div className="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 flex items-start gap-2.5 text-[12px] text-amber-900">
+                  <ShieldAlert size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <p className="font-medium leading-snug">{rateLimitMsg}</p>
+                    {rateLimitSeconds > 0 && (
+                      <p className="font-mono text-[11px] text-amber-700">
+                        Retry available in {rateLimitSeconds}s
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {step === 1 ? (
                 <>
-                  {/* Step 1 Form: Student ID */}
                   <form onSubmit={handleContinue} className="space-y-4">
                     <div>
                       <label
-                        htmlFor="campus-user-id"
-                        className="block text-[13px] font-semibold text-[#1e2623] mb-2"
+                        htmlFor="student-id"
+                        className="block text-[12.5px] font-semibold text-[#1e2623] mb-1.5"
                       >
-                        Your student ID
+                        Student ID (or Username / Email)
                       </label>
                       <div className="relative">
                         <IdCard
                           size={16}
-                          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7c8883]"
+                          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6b7a73]"
                         />
                         <input
-                          id="campus-user-id"
+                          id="student-id"
                           type="text"
                           required
                           autoComplete="username"
-                          value={userIdInput}
-                          onChange={(e) => setUserIdInput(e.target.value)}
-                          placeholder="CF-2026-CS01"
-                          className="w-full h-11 rounded-lg border border-[#d9e1dd] bg-white pl-10 pr-3.5 text-[14px] text-[#1a221f] placeholder-[#929d99] outline-none transition focus:border-[#0b6343] focus:ring-2 focus:ring-[#0b6343]/15"
+                          value={studentIdInput}
+                          onChange={(e) => setStudentIdInput(e.target.value)}
+                          placeholder="e.g. 1MS22CS001"
+                          className="w-full h-11 rounded-xl border border-[#d9e1dd] bg-[#f8faf9] pl-10 pr-3.5 text-[14px] text-[#111b17] placeholder-[#8c9a94] outline-none transition focus:bg-white focus:border-[#064e34] focus:ring-2 focus:ring-[#064e34]/15"
                         />
                       </div>
+                    </div>
 
-                      {devMode && (
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-[#6a7772]">
-                          <span>Dev IDs:</span>
-                          {['CF-2026-CS01', 'CF-2026-CS02', '1MS22CS001'].map((sample) => (
-                            <button
-                              key={sample}
-                              type="button"
-                              onClick={() => setUserIdInput(sample)}
-                              className="px-2 py-0.5 rounded-md bg-[#f3f6f4] hover:bg-[#e6efea] text-[#35443e] font-mono text-[10.5px] transition"
-                            >
-                              {sample}
-                            </button>
-                          ))}
-                        </div>
-                      )}
+                    <div>
+                      <label
+                        htmlFor="student-password"
+                        className="block text-[12.5px] font-semibold text-[#1e2623] mb-1.5"
+                      >
+                        Password
+                      </label>
+                      <div className="relative">
+                        <Lock
+                          size={16}
+                          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6b7a73]"
+                        />
+                        <input
+                          id="student-password"
+                          type={showPassword ? 'text' : 'password'}
+                          required
+                          autoComplete="current-password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full h-11 rounded-xl border border-[#d9e1dd] bg-[#f8faf9] pl-10 pr-10 text-[14px] text-[#111b17] placeholder-[#8c9a94] outline-none transition focus:bg-white focus:border-[#064e34] focus:ring-2 focus:ring-[#064e34]/15"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6b7a73] hover:text-[#111b17]"
+                        >
+                          {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
                     </div>
 
                     <button
                       type="submit"
-                      disabled={loading}
-                      className="w-full h-11 rounded-lg bg-[#0b6343] hover:bg-[#095237] text-white text-[14px] font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-60 shadow-xs"
+                      disabled={loading || rateLimitSeconds > 0}
+                      className="w-full h-11 rounded-xl bg-[#064e34] hover:bg-[#053e29] text-white text-[14px] font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-55 shadow-xs"
                     >
                       {loading ? (
                         <>
                           <Loader2 size={16} className="animate-spin" />
-                          <span>Sending OTP...</span>
+                          <span>Verifying &amp; sending email...</span>
                         </>
                       ) : (
                         <>
@@ -516,54 +417,59 @@ export default function Login() {
                     </button>
                   </form>
 
-                  <p className="mt-5 text-center text-[12.5px] text-[#6b7773]">
+                  <p className="mt-5 text-center text-[12.5px] text-[#55635d]">
                     New to CampusFlow?{' '}
                     <Link
                       href="/register"
-                      className="font-semibold text-[#0b6343] hover:underline"
+                      className="font-semibold text-[#064e34] hover:underline"
                     >
-                      Create campus account
+                      Register with Student ID
                     </Link>
                   </p>
                 </>
               ) : (
-                /* ── Step 2: Verify OTP sent to attached email ── */
                 <form onSubmit={handleVerifyOtp} className="space-y-4">
                   <div className="space-y-1">
-                    <p className="text-[13.5px] font-semibold text-[#1a221f]">
-                      Enter the 6-digit code
+                    <p className="text-[13.5px] font-semibold text-[#111b17]">
+                      Enter the 6-digit email code
                     </p>
-                    <p className="text-[12.5px] text-[#64706c] leading-relaxed">
-                      We sent a one-time password to{' '}
-                      <span className="font-semibold text-[#1e2623]">
-                        {resolvedAccount
-                          ? maskEmail(resolvedAccount.email)
-                          : ''}
+                    <p className="text-[12.5px] text-[#55635d] leading-relaxed">
+                      We sent a one-time code to{' '}
+                      <span className="font-semibold text-[#064e34]">
+                        {pendingLogin?.maskedEmail}
                       </span>{' '}
                       linked to ID{' '}
-                      <span className="font-mono text-[12px] font-semibold text-[#1e2623]">
-                        {resolvedAccount?.id}
+                      <span className="font-mono text-[12px] font-semibold text-[#111b17]">
+                        {pendingLogin?.studentId || pendingLogin?.username}
                       </span>
                       .
                     </p>
                   </div>
 
-                  {/* Dev Mode OTP Preview Banner */}
-                  {devMode && generatedOtp && (
-                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200/90 text-[12px]">
+                  {devOtp && (
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[12px]">
                       <div className="flex items-center gap-2 text-amber-900">
                         <Sparkles size={13} className="text-amber-600 shrink-0" />
                         <span>
                           <span className="font-semibold">DEV OTP:</span>{' '}
                           <span className="font-mono font-bold tracking-[0.14em]">
-                            {generatedOtp}
+                            {devOtp}
                           </span>
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
-                          onClick={handleCopyDevOtp}
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(devOtp);
+                              setCopiedOtp(true);
+                              toast.success('OTP copied');
+                              setTimeout(() => setCopiedOtp(false), 1500);
+                            } catch {
+                              setOtpDigits(devOtp.split(''));
+                            }
+                          }}
                           className="p-1 rounded hover:bg-amber-100 text-amber-800 transition"
                           title="Copy OTP"
                         >
@@ -571,8 +477,11 @@ export default function Login() {
                         </button>
                         <button
                           type="button"
-                          onClick={handleFillDevOtp}
-                          className="px-2 py-0.5 rounded bg-amber-200/70 hover:bg-amber-200 text-amber-950 text-[11px] font-semibold transition"
+                          onClick={() => {
+                            setOtpDigits(devOtp.split(''));
+                            otpRefs.current[5]?.focus();
+                          }}
+                          className="px-2 py-0.5 rounded bg-amber-200/80 hover:bg-amber-200 text-amber-950 text-[11px] font-semibold transition"
                         >
                           Auto-fill
                         </button>
@@ -580,7 +489,6 @@ export default function Login() {
                     </div>
                   )}
 
-                  {/* 6-Box OTP Input */}
                   <div className="grid grid-cols-6 gap-2">
                     {otpDigits.map((digit, index) => (
                       <input
@@ -595,7 +503,7 @@ export default function Login() {
                         onChange={(e) => handleOtpChange(index, e.target.value)}
                         onKeyDown={(e) => handleOtpKeyDown(index, e)}
                         aria-label={`OTP digit ${index + 1}`}
-                        className="h-12 w-full rounded-lg border border-[#d6deda] bg-white text-center font-mono text-[18px] font-semibold text-[#1a221f] outline-none transition focus:border-[#0b6343] focus:ring-2 focus:ring-[#0b6343]/15"
+                        className="h-12 w-full rounded-xl border border-[#d6deda] bg-[#f8faf9] text-center font-mono text-[18px] font-semibold text-[#111b17] outline-none transition focus:bg-white focus:border-[#064e34] focus:ring-2 focus:ring-[#064e34]/15"
                       />
                     ))}
                   </div>
@@ -603,12 +511,12 @@ export default function Login() {
                   <button
                     type="submit"
                     disabled={loading || enteredOtp.length < 6}
-                    className="w-full h-11 rounded-lg bg-[#0b6343] hover:bg-[#095237] text-white text-[14px] font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-55"
+                    className="w-full h-11 rounded-xl bg-[#064e34] hover:bg-[#053e29] text-white text-[14px] font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-55"
                   >
                     {loading ? (
                       <>
                         <Loader2 size={16} className="animate-spin" />
-                        <span>Verifying...</span>
+                        <span>Verifying code...</span>
                       </>
                     ) : (
                       <>
@@ -624,24 +532,23 @@ export default function Login() {
                       onClick={() => {
                         setStep(1);
                         setOtpDigits(['', '', '', '', '', '']);
+                        setRateLimitMsg(null);
                       }}
-                      className="inline-flex items-center gap-1 text-[#63706b] hover:text-[#1a221f] font-medium transition"
+                      className="inline-flex items-center gap-1 text-[#55635d] hover:text-[#111b17] font-medium transition"
                     >
                       <ArrowLeft size={13} />
-                      <span>Change student ID</span>
+                      <span>Change Student ID</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={handleResendOtp}
                       disabled={resendCooldown > 0}
-                      className="inline-flex items-center gap-1 font-semibold text-[#0b6343] hover:text-[#095237] disabled:text-[#98a39f] disabled:cursor-not-allowed transition-colors"
+                      className="inline-flex items-center gap-1 font-semibold text-[#064e34] hover:text-[#043a26] disabled:text-[#8f9c96] disabled:cursor-not-allowed transition-colors"
                     >
                       <RefreshCw size={12} />
                       <span>
-                        {resendCooldown > 0
-                          ? `Resend in ${resendCooldown}s`
-                          : 'Resend OTP'}
+                        {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Email'}
                       </span>
                     </button>
                   </div>
@@ -659,8 +566,7 @@ export default function Login() {
               />
             </div>
 
-            {/* Mobile compact illustration below card */}
-            <div className="lg:hidden max-w-[400px] mx-auto">
+            <div className="lg:hidden max-w-[420px] mx-auto">
               <StudentCrewArt
                 statusMessage={statusMessage}
                 onSelectCharacter={handleCharacterSelect}
@@ -671,26 +577,13 @@ export default function Login() {
         </div>
       </main>
 
-      {/* ── Footer ────────────────────────────────────────────────── */}
-      <footer className="w-full border-t border-[#edf0ee] bg-white">
-        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between text-[12px] text-[#75827d]">
-          <span>CampusFlow Nexus Student Portal</span>
-          <div className="flex items-center gap-5">
-            <button
-              type="button"
-              onClick={() => handleNavClick('Admissions Help')}
-              className="hover:text-[#1e2623] transition"
-            >
-              Admissions Help
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavClick('Privacy Policy')}
-              className="hover:text-[#1e2623] transition"
-            >
-              Privacy Policy
-            </button>
-          </div>
+      <footer className="w-full border-t border-[#e3e9e5] bg-white">
+        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between text-[12px] text-[#6b7a73]">
+          <span className="inline-flex items-center gap-1.5">
+            <GraduationCap size={14} className="text-[#064e34]" />
+            CampusFlow Academic Portal
+          </span>
+          <span>JWT Secured · Rate-Limit Protected</span>
         </div>
       </footer>
     </div>

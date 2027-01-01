@@ -30,7 +30,7 @@ import app.routers.chat as chat_router
 from app.main import app
 from app.models.user import User, UserRole, Profile
 from app.models.academic import Sem, Subject
-from app.services import auth_service, email_service, s3_service, sqs_service, llm_service
+from app.services import auth_service, email_service, s3_service, sqs_service, llm_service, otp_service, rate_limiter
 
 # Create isolated test engine and session factory
 test_engine = create_async_engine(
@@ -298,6 +298,10 @@ def admin_headers(admin_token: str) -> dict:
 @pytest.fixture(autouse=True)
 def mock_external_services(monkeypatch):
     """Automatically mock external third-party network calls during tests."""
+    rate_limiter.clear_all_in_memory()
+    with otp_service._mem_lock:
+        otp_service._in_mem_store.clear()
+        otp_service._in_mem_counters.clear()
     sent_emails = []
 
     async def fake_send_email(to: str, subject: str, body: str):

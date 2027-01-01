@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     EMAIL_HOST_PASSWORD: str = ""  # SES SMTP password or Gmail app password
 
     # ── OTP & Registration Abuse Protection ───────────
+    DEV_OTP_MODE: bool = False
     OTP_SECRET_KEY: str = ""
     OTP_EXPIRE_SECONDS: int = 300
     OTP_RESEND_COOLDOWN_SECONDS: int = 60
@@ -50,6 +51,25 @@ class Settings(BaseSettings):
     OTP_RATE_LIMIT_WINDOW_SECONDS: int = 3600
     OTP_MAX_VERIFY_ATTEMPTS: int = 5
     OTP_ATTEMPT_LOCKOUT_SECONDS: int = 900
+
+    # ── Rate Limiting & Multi-ID / Device Abuse Guards ─
+    RATE_LIMIT_LOGIN_ACCOUNT_IP_MAX: int = 5
+    RATE_LIMIT_LOGIN_WINDOW_SECONDS: int = 900
+    RATE_LIMIT_LOGIN_IP_MAX: int = 20
+    RATE_LIMIT_LOGIN_DEVICE_MAX: int = 20
+    RATE_LIMIT_DISTINCT_IDS_PER_DEVICE_MAX: int = 3
+    RATE_LIMIT_DISTINCT_IDS_PER_IP_MAX: int = 5
+    RATE_LIMIT_DISTINCT_IDS_WINDOW_SECONDS: int = 1800
+    RATE_LIMIT_EMAIL_IP_MAX: int = 10
+    RATE_LIMIT_EMAIL_DEVICE_MAX: int = 10
+    RATE_LIMIT_EMAIL_WINDOW_SECONDS: int = 3600
+    RATE_LIMIT_RESEND_IP_MAX: int = 8
+    RATE_LIMIT_RESEND_DEVICE_MAX: int = 8
+    RATE_LIMIT_REGISTER_IP_MAX: int = 4
+    RATE_LIMIT_REGISTER_DEVICE_MAX: int = 2
+    RATE_LIMIT_REGISTER_WINDOW_SECONDS: int = 3600
+    RATE_LIMIT_OTP_VERIFY_IP_MAX: int = 15
+    RATE_LIMIT_OTP_VERIFY_DEVICE_MAX: int = 15
 
     # ── AI Providers (Groq = Blazing Fast <0.4s, Gemini = Fast <1s, OpenRouter, HuggingFace) ──
     GROQ_API_KEY: str = ""

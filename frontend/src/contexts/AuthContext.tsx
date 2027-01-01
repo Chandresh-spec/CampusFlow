@@ -1,6 +1,16 @@
 'use client';
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { getUser, setUser, clearUser, setTokens, clearTokens } from '../lib/auth';
+import {
+  getUser,
+  setUser,
+  clearUser,
+  getAccessToken,
+  getRefreshToken,
+  setTokens,
+  clearTokens,
+  isTokenExpired,
+} from '../lib/auth';
+import api from '../lib/api';
 import { useRouter } from 'next/navigation';
 
 interface User {
@@ -32,7 +42,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (!u) return null;
     const normalized = { ...u };
     if (normalized.id) {
-      if (!normalized.avatar_url || (!normalized.avatar_url.startsWith('http') && !normalized.avatar_url.startsWith('/api/'))) {
+      if (
+        !normalized.avatar_url ||
+        (!normalized.avatar_url.startsWith('http') &&
+          !normalized.avatar_url.startsWith('/api/'))
+      ) {
         normalized.avatar_url = `/api/profile/avatar/${normalized.id}/`;
       }
     }
@@ -48,6 +62,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     try {
       const storedUser = getUser();
+      const accessToken = getAccessToken();
+      const refreshToken = getRefreshToken();
+
+      // Purge any legacy frontend mock JWT tokens
+      if (
+        !accessToken ||
+        accessToken.endsWith('.dev_signature') ||
+        (refreshToken && refreshToken.endsWith('.dev_signature'))
+      ) {
+        clearUser();
+        clearTokens();
+        setUserState(null);
+        setIsAuthenticated(false);
+        return;
+      }
+
+      // If access token is expired and refresh token is also missing/expired, clear session
+      if (isTokenExpired(accessToken) && (!refreshToken || isTokenExpired(refreshToken))) {
+        clearUser();
+        clearTokens();
+        setUserState(null);
+        setIsAuthenticated(false);
+        return;
+      }
+
       if (storedUser) {
         const sanitized = normalizeUser(storedUser);
         setUserState(sanitized);
@@ -76,6 +115,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const logout = () => {
+    const refresh = getRefreshToken();
+    if (refresh && !refresh.endsWith('.dev_signature')) {
+      api.post('/api/auth/logout/', { refresh }).catch(() => {
+        // Best-effort server-side revocation
+      });
+    }
     clearUser();
     clearTokens();
     setUserState(null);
@@ -86,14 +131,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const updateUser = (updates: Partial<User>) => {
     if (user) {
-      const updatedUser = normalizeUser({ ...user, ...updates }) || { ...user, ...updates };
+      const updatedUser = normalizeUser({ ...user, ...updates }) || {
+        ...user,
+        ...updates,
+      };
       setUser(updatedUser);
       setUserState(updatedUser);
     }
   };
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated, loading, login, logout, updateUser }}>
+    <AuthContext.Provider
+      value={{ user, isAuthenticated, loading, login, logout, updateUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

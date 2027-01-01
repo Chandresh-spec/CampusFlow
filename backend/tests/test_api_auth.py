@@ -36,9 +36,9 @@ async def test_register_success(async_client: AsyncClient):
     })
     assert verify_resp.status_code == 201
     vdata = verify_resp.json()
-    assert "tokens" in vdata
-    assert "access" in vdata["tokens"]
-    assert "refresh" in vdata["tokens"]
+    assert "tokens" not in vdata
+    assert vdata.get("redirect_to") == "/login"
+    assert vdata["user"]["email_verified"] is True
 
 
 @pytest.mark.asyncio
@@ -192,7 +192,9 @@ async def test_send_and_verify_register_otp(async_client: AsyncClient):
         "sem": 1
     })
     assert verify_resp.status_code == 201
-    assert "tokens" in verify_resp.json()
+    vdata = verify_resp.json()
+    assert "tokens" not in vdata
+    assert vdata.get("redirect_to") == "/login"
 
 
 @pytest.mark.asyncio

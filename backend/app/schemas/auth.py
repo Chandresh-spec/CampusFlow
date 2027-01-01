@@ -4,13 +4,19 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from .user import UserResponse
 
 class LoginRequest(BaseModel):
-    username: str
+    username: Optional[str] = None
+    student_id: Optional[str] = None
     password: str
 
     @field_validator("username")
     @classmethod
-    def clean_username(cls, v: str) -> str:
-        return v.strip()
+    def clean_username(cls, v: Optional[str]) -> Optional[str]:
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("student_id")
+    @classmethod
+    def clean_student_id(cls, v: Optional[str]) -> Optional[str]:
+        return v.strip().upper() if isinstance(v, str) and v.strip() else None
 
 class RegisterRequest(BaseModel):
     username: str
@@ -175,7 +181,13 @@ class VerifyLoginOTPRequest(BaseModel):
     user_id: Optional[int] = None
     email: Optional[str] = None
     username: Optional[str] = None
+    student_id: Optional[str] = None
     otp: str
+
+    @field_validator("student_id")
+    @classmethod
+    def clean_student_id(cls, v: Optional[str]) -> Optional[str]:
+        return v.strip().upper() if isinstance(v, str) and v.strip() else None
 
     @field_validator("otp")
     @classmethod
@@ -186,3 +198,9 @@ class ResendLoginOTPRequest(BaseModel):
     user_id: Optional[int] = None
     email: Optional[str] = None
     username: Optional[str] = None
+    student_id: Optional[str] = None
+
+    @field_validator("student_id")
+    @classmethod
+    def clean_student_id(cls, v: Optional[str]) -> Optional[str]:
+        return v.strip().upper() if isinstance(v, str) and v.strip() else None

@@ -199,9 +199,8 @@ async def test_08_correct_otp_verification(async_client: AsyncClient, db_session
     })
     assert v_resp.status_code == 201
     data = v_resp.json()
-    assert "tokens" in data
-    assert "access" in data["tokens"]
-    assert "refresh" in data["tokens"]
+    assert "tokens" not in data
+    assert data.get("redirect_to") == "/login"
     assert data["user"]["email_verified"] is True
 
     # Check DB updated

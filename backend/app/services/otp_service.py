@@ -399,6 +399,23 @@ def clear_cooldown(identifier: str, purpose: str = "register"):
         _in_mem_store.pop(keys["cooldown"], None)
 
 
+def get_cooldown_ttl(identifier: str, purpose: str = "register") -> int:
+    """Return remaining cooldown seconds for an OTP identifier, or 0 if clear."""
+    keys = make_keys(purpose, identifier)
+    r = get_redis_client()
+    if r:
+        try:
+            ttl = r.ttl(keys["cooldown"])
+            return int(ttl) if ttl and ttl > 0 else 0
+        except Exception:
+            pass
+    with _mem_lock:
+        data = _in_mem_store.get(keys["cooldown"])
+        if data and time.time() < data[1]:
+            return max(1, int(data[1] - time.time() + 0.999))
+        return 0
+
+
 # ── Legacy Compatibility Wrappers ─────────────────────────────────────────────
 
 def store_otp(key: str, otp: str, ttl: int = 600):

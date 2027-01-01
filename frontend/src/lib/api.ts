@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { getAccessToken, getRefreshToken, setTokens, clearTokens } from './auth';
+import { getDeviceId } from './device';
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || '',
@@ -10,11 +11,16 @@ api.interceptors.request.use((config) => {
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }
-  
+
+  const deviceId = getDeviceId();
+  if (deviceId && config.headers) {
+    config.headers['X-Device-Id'] = deviceId;
+  }
+
   if (config.data instanceof FormData && config.headers) {
     delete config.headers['Content-Type'];
   }
-  
+
   return config;
 });
 
@@ -22,24 +28,32 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    const url = originalRequest?.url || '';
+    const isAuthAttempt =
+      url.includes('/api/login/') ||
+      url.includes('/api/verify-login-otp/') ||
+      url.includes('/api/auth/refresh/') ||
+      url.includes('/api/register/');
+
+    if (
+      error.response?.status === 401 &&
+      !originalRequest?._retry &&
+      !isAuthAttempt
+    ) {
       originalRequest._retry = true;
-      const accessToken = getAccessToken();
       const refreshToken = getRefreshToken();
 
-      // In frontend Dev Mode, mock JWTs end with .dev_signature; do not wipe session or redirect
-      if (accessToken?.endsWith('.dev_signature') || refreshToken?.endsWith('.dev_signature')) {
-        return Promise.reject(error);
-      }
-
-      if (refreshToken) {
+      if (refreshToken && !refreshToken.endsWith('.dev_signature')) {
         try {
-          const response = await axios.post(`${api.defaults.baseURL || ''}/api/auth/refresh/`, { refresh: refreshToken });
+          const response = await axios.post(
+            `${api.defaults.baseURL || ''}/api/auth/refresh/`,
+            { refresh: refreshToken },
+            { headers: { 'X-Device-Id': getDeviceId() } }
+          );
           setTokens(response.data.access, response.data.refresh || refreshToken);
           originalRequest.headers.Authorization = `Bearer ${response.data.access}`;
           return api(originalRequest);
-        } catch (refreshError) {
+        } catch {
           clearTokens();
           if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
             window.location.href = '/login';
