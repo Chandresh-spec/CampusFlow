@@ -350,49 +350,51 @@ export default function DashboardCreature({
     );
   }
 
-  // 'resource-hood' (for Resource Hub card)
+  // 'resource-hood' (for Resource Hub card & AI Assistant header)
   return (
     <div {...commonProps} aria-hidden="true">
       <svg viewBox="0 0 112 104" className={`${sizeClass} overflow-visible`}>
         <g style={{ transition: 'all 250ms ease' }}>
           {/* Outer hood */}
           <path
-            d="M36 58 C34 25, 42 10, 56 10 C70 10, 78 25, 76 58 Z"
+            d="M37 49 C35 23, 43 10, 56 10 C69 10, 77 23, 75 49 Z"
             fill={fillSoft}
             stroke={accentStroke}
             strokeWidth="1.8"
+            strokeLinejoin="round"
           />
           {/* Face */}
-          <circle cx="56" cy="28" r="11.5" fill="#ffffff" stroke={stroke} strokeWidth="1.75" />
+          <circle cx="56" cy="27" r="11.5" fill="#ffffff" stroke={stroke} strokeWidth="1.75" />
           {/* Glasses */}
-          <circle cx="51.5" cy="27.5" r="3.6" fill="none" stroke={stroke} strokeWidth="1.45" />
-          <circle cx="60.5" cy="27.5" r="3.6" fill="none" stroke={stroke} strokeWidth="1.45" />
-          <line x1="55.1" y1="27.5" x2="56.9" y2="27.5" stroke={stroke} strokeWidth="1.4" />
-          <circle cx="51.5" cy="27.5" r="1" fill={stroke} />
-          <circle cx="60.5" cy="27.5" r="1" fill={stroke} />
-          <path d="M53.5 34 Q56 36 58.5 34" fill="none" stroke={stroke} strokeWidth="1.35" strokeLinecap="round" />
+          <circle cx="51.5" cy="26.5" r="3.6" fill="none" stroke={stroke} strokeWidth="1.45" />
+          <circle cx="60.5" cy="26.5" r="3.6" fill="none" stroke={stroke} strokeWidth="1.45" />
+          <line x1="55.1" y1="26.5" x2="56.9" y2="26.5" stroke={stroke} strokeWidth="1.4" />
+          <circle cx="51.5" cy="26.5" r="1" fill={stroke} />
+          <circle cx="60.5" cy="26.5" r="1" fill={stroke} />
+          <path d="M53.5 33 Q56 35 58.5 33" fill="none" stroke={stroke} strokeWidth="1.35" strokeLinecap="round" />
 
           {/* Shoulders */}
           <path
-            d="M34 60 C34 45, 78 45, 78 60 Z"
+            d="M34 58 C34 45, 78 45, 78 58 Z"
             fill={fillSoft}
             stroke={stroke}
             strokeWidth="1.75"
+            strokeLinejoin="round"
           />
 
           {/* Laptop */}
           <rect
-            x="34"
-            y="58"
-            width="44"
-            height="28"
+            x="33"
+            y="57"
+            width="46"
+            height="29"
             rx="4"
             fill="#ffffff"
             stroke={stroke}
             strokeWidth="1.85"
           />
-          <circle cx="56" cy="72" r="3.2" fill={dotFill} />
-          <line x1="12" y1="87" x2="100" y2="87" stroke={stroke} strokeWidth="1.75" strokeLinecap="round" />
+          <circle cx="56" cy="71.5" r="3.2" fill={dotFill} />
+          <line x1="12" y1="86" x2="100" y2="86" stroke={stroke} strokeWidth="1.75" strokeLinecap="round" />
         </g>
       </svg>
     </div>

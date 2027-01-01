@@ -634,15 +634,6 @@ export default function AIAssistant() {
             )
         )}
       </div>
-
-      {/* Bottom Status */}
-      <div className="px-4 py-3 border-t border-[#e7ece9] flex items-center justify-between text-[11.5px]">
-        <span className="flex items-center gap-1.5 text-[#0b6343] font-semibold">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#10b981]" />
-          Assistant Active
-        </span>
-        <span className="text-[#6b7873] font-medium">Sem {studentSem}</span>
-      </div>
     </div>
   );
 
@@ -688,7 +679,7 @@ export default function AIAssistant() {
           <div
             onMouseEnter={() => setHeaderHovered(true)}
             onMouseLeave={() => setHeaderHovered(false)}
-            className="h-14 bg-white border-b border-[#e7ece9] px-4 sm:px-6 flex items-center justify-between shrink-0"
+            className="relative z-20 h-14 bg-white border-b border-[#e7ece9] px-4 sm:px-6 flex items-center justify-between shrink-0"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               {!sidebarOpen && (
@@ -712,14 +703,14 @@ export default function AIAssistant() {
               </button>
 
               {/* Creature icon + Assistant Title */}
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 flex items-center justify-center overflow-hidden">
-                  <div className="scale-[0.45] origin-center">
-                    <DashboardCreature
-                      variant="resource-hood"
-                      isHovered={headerHovered}
-                    />
-                  </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="w-10 h-9 flex items-center justify-center shrink-0">
+                  <DashboardCreature
+                    variant="resource-hood"
+                    size="sm"
+                    isHovered={headerHovered}
+                    className="scale-[0.75]"
+                  />
                 </div>
                 <span className="font-serif text-[15px] font-semibold text-[#141e1a] whitespace-nowrap">
                   CampusFlow Assistant
@@ -769,10 +760,6 @@ export default function AIAssistant() {
                 )}
               </div>
             </div>
-
-            <span className="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-[11.5px] font-semibold bg-[#eef6f2] text-[#0b6343] border border-[#d4e7dc]">
-              Study Workspace
-            </span>
           </div>
 
           {/* Messages Stream with Subtle Watermark Pattern */}
@@ -800,9 +787,6 @@ export default function AIAssistant() {
                     <h2 className="font-serif text-2xl font-semibold text-[#141e1a]">
                       How can I help with Semester {studentSem}?
                     </h2>
-                    <p className="text-xs text-[#5a6862] max-w-md mx-auto">
-                      Ask for concept explanations, coding help, or study notes summaries.
-                    </p>
                   </div>
                   <div className="flex flex-wrap justify-center gap-2 pt-2">
                     {[
@@ -907,21 +891,6 @@ export default function AIAssistant() {
                   placeholder="Ask CampusFlow anything about your coursework..."
                   className="flex-1 bg-transparent text-[13.5px] text-[#141e1a] placeholder-[#7a8782] focus:outline-none py-1"
                 />
-
-                {/* Curriculum / Subject Pill */}
-                <select
-                  aria-label="Course curriculum context"
-                  value={subjectId}
-                  onChange={(e) => setSubjectId(e.target.value)}
-                  className="hidden sm:block bg-[#f4f6f5] border border-[#e2e8e4] rounded-xl px-2.5 py-1.5 text-[11.5px] font-medium text-[#4b5853] focus:outline-none focus:border-[#0b6343] max-w-[160px] truncate"
-                >
-                  <option value="1">General Curriculum</option>
-                  {(subjects || []).map((s: any) => (
-                    <option key={s.id} value={String(s.id)}>
-                      {s.sub_code || s.sub_name}
-                    </option>
-                  ))}
-                </select>
 
                 <button
                   type="submit"

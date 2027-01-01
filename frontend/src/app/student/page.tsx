@@ -4,7 +4,6 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Search,
   ArrowRight,
   Download,
   FileText,
@@ -14,6 +13,15 @@ import {
   Clock,
   Sparkles,
   X,
+  Calendar,
+  ExternalLink,
+  Cpu,
+  Database,
+  Network,
+  BookOpen,
+  Code2,
+  Building2,
+  FileArchive,
 } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import { useRoleGuard } from '../../hooks/useRoleGuard';
@@ -21,17 +29,22 @@ import { useAuth } from '../../contexts/AuthContext';
 import api from '../../lib/api';
 import Navbar from '../../components/Navbar';
 import FeatureIntroModal from '../../components/FeatureIntroModal';
-import DashboardCreature, { CreatureVariant } from '../../components/DashboardCreatures';
+import DashboardCreature from '../../components/DashboardCreatures';
+import StudentCrewArt from '../../components/StudentCrewArt';
 import { formatFileSize, timeAgo } from '../../lib/utils';
 
-const CREATURE_ORDER: CreatureVariant[] = [
-  'beanie-coffee',
-  'bob-headphones',
-  'hoodie-peeking',
-  'cap-minimal',
-];
+interface SubjectItem {
+  id: number;
+  sub_code: string;
+  sub_name: string;
+  credits?: string;
+  faculty_name?: string;
+  schedule?: string;
+  description?: string;
+  file_count?: number;
+}
 
-const FALLBACK_SUBJECTS = [
+const FALLBACK_SUBJECTS: SubjectItem[] = [
   {
     id: 101,
     sub_code: 'CS401',
@@ -39,7 +52,9 @@ const FALLBACK_SUBJECTS = [
     credits: 'Core · 4 Credits',
     faculty_name: 'Prof. R. Kulkarni',
     schedule: 'Mon, Wed, Fri',
-    file_count: 6,
+    description:
+      'Asymptotic complexity, divide-and-conquer recurrences, greedy algorithms, and dynamic programming.',
+    file_count: 9,
   },
   {
     id: 102,
@@ -48,7 +63,9 @@ const FALLBACK_SUBJECTS = [
     credits: 'Core · 4 Credits',
     faculty_name: 'Prof. A. Nair',
     schedule: 'Tue, Thu + Lab',
-    file_count: 5,
+    description:
+      'Process scheduling, POSIX threads, deadlocks, virtual memory paging, and file system internals.',
+    file_count: 8,
   },
   {
     id: 103,
@@ -57,57 +74,111 @@ const FALLBACK_SUBJECTS = [
     credits: 'Core · 4 Credits',
     faculty_name: 'Prof. S. Iyer',
     schedule: 'Mon, Thu + Lab',
-    file_count: 4,
-  },
-  {
-    id: 104,
-    sub_code: 'CS404',
-    sub_name: 'Theory of Computation',
-    credits: 'Core · 3 Credits',
-    faculty_name: 'Prof. V. Menon',
-    schedule: 'Tue, Wed, Fri',
-    file_count: 3,
+    description:
+      'Relational algebra, B+ tree indexing, query optimization, ACID transactions, and SQL schema design.',
+    file_count: 7,
   },
 ];
 
-const FALLBACK_CLASSROOMS = [
+const TODAY_CLASSROOMS = [
   {
-    time: '10:30 AM',
-    badge: 'Up next',
+    id: 't1',
+    time: '10:30 AM – 11:45 AM',
+    badge: 'Up Next',
     title: 'CS401 · Algorithms Lecture',
-    location: 'Academic Block B, Room 302',
+    location: 'Academic Block B, Room 302 · Prof. R. Kulkarni',
   },
   {
-    time: '02:00 PM',
-    badge: 'Lab session',
+    id: 't2',
+    time: '02:00 PM – 03:30 PM',
+    badge: '',
     title: 'CS402 · Operating Systems Lab',
-    location: 'Systems Lab 2, Floor 1',
+    location: 'Systems Lab 2, Ground Floor · Prof. A. Nair',
   },
 ];
 
-const FALLBACK_NOTICES = [
+const UPCOMING_CLASSROOMS = [
   {
-    id: 'n1',
-    title: 'Mid-Term Timetable Published',
-    meta: 'Examination Office · Updated today',
+    id: 'u1',
+    time: '09:30 AM – 10:45 AM',
+    badge: 'Tomorrow',
+    title: 'CS403 · DBMS Lecture',
+    location: 'Academic Block A, Room 204 · Prof. S. Iyer',
   },
   {
-    id: 'n2',
-    title: 'CS403 DBMS Lab Record Submission Window',
-    meta: 'Computer Science Dept · Due Friday',
+    id: 'u2',
+    time: '11:15 AM – 12:30 PM',
+    badge: '',
+    title: 'CS401 · Tutorial & Problem Solving',
+    location: 'Seminar Hall 1, Floor 2 · Prof. R. Kulkarni',
   },
 ];
+
+function getSubjectMeta(sub: SubjectItem, idx: number) {
+  const haystack = `${sub.sub_code || ''} ${sub.sub_name || ''}`.toLowerCase();
+
+  if (haystack.includes('algo') || haystack.includes('dsa') || haystack.includes('graph') || idx === 0) {
+    return {
+      icon: Network,
+      description:
+        sub.description ||
+        'Asymptotic complexity, divide-and-conquer recurrences, greedy algorithms, and dynamic programming.',
+    };
+  }
+  if (haystack.includes('operating') || haystack.includes('os') || haystack.includes('system') || haystack.includes('arch')) {
+    return {
+      icon: Cpu,
+      description:
+        sub.description ||
+        'Process scheduling, POSIX threads, deadlocks, virtual memory paging, and file system internals.',
+    };
+  }
+  if (haystack.includes('data') || haystack.includes('dbms') || haystack.includes('sql')) {
+    return {
+      icon: Database,
+      description:
+        sub.description ||
+        'Relational algebra, B+ tree indexing, query optimization, ACID transactions, and SQL schema design.',
+    };
+  }
+  if (haystack.includes('code') || haystack.includes('program') || haystack.includes('web') || haystack.includes('comp')) {
+    return {
+      icon: Code2,
+      description:
+        sub.description ||
+        'Core programming paradigms, modular design patterns, debugging workflows, and lab assignments.',
+    };
+  }
+  return {
+    icon: BookOpen,
+    description:
+      sub.description ||
+      'Structured lecture notes, weekly problem sets, reference slides, and exam preparation guides.',
+  };
+}
 
 export default function StudentDashboard() {
   const { isAuthorized, isLoading } = useRoleGuard(['student']);
   const { user } = useAuth();
-  const registeredSem = Number(user?.sem || user?.semester || 4);
+  const registeredSem = Number(user?.sem || user?.semester || 1);
+
   const [selectedSubjectId, setSelectedSubjectId] = useState<number | null>(null);
-  const [hoveredRow, setHoveredRow] = useState<number | null>(null);
-  const [hubHovered, setHubHovered] = useState(false);
+  const [classroomTab, setClassroomTab] = useState<'today' | 'upcoming'>('today');
+  const [showNotesPanel, setShowNotesPanel] = useState(false);
   const [search, setSearch] = useState('');
   const [tourOpen, setTourOpen] = useState(false);
   const notesRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const initialQuery = params.get('q');
+      if (initialQuery) setSearch(initialQuery);
+      if (window.location.hash === '#notes') setShowNotesPanel(true);
+    } catch {
+      // ignore URL parsing errors
+    }
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -126,8 +197,8 @@ export default function StudentDashboard() {
   const { data: dashboardData, isLoading: dataLoading } = useQuery({
     queryKey: ['studentDashboard', registeredSem, search],
     queryFn: async () => {
-      const endpoint = search
-        ? `/resource/api/student/search/?q=${encodeURIComponent(search)}`
+      const endpoint = search.trim()
+        ? `/resource/api/student/search/?q=${encodeURIComponent(search.trim())}`
         : `/resource/api/student/dashboard/?semester=${registeredSem}`;
       const res = await api.get(endpoint);
       return res.data;
@@ -148,14 +219,17 @@ export default function StudentDashboard() {
 
   if (isLoading || !isAuthorized) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <div className="w-9 h-9 border-4 border-[#0b6343] border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen bg-[#f5f7f6] flex items-center justify-center">
+        <div className="w-9 h-9 border-4 border-[#064e34] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
-  const backendSubjects = dashboardData?.subjects || [];
-  const subjects = backendSubjects.length > 0 ? backendSubjects : FALLBACK_SUBJECTS;
+  const backendSubjects: SubjectItem[] = Array.isArray(dashboardData?.subjects)
+    ? dashboardData.subjects
+    : [];
+  const subjects: SubjectItem[] =
+    backendSubjects.length > 0 ? backendSubjects : FALLBACK_SUBJECTS;
 
   const rawResources = Array.isArray(dashboardData)
     ? dashboardData
@@ -169,6 +243,7 @@ export default function StudentDashboard() {
       return (
         (r.title || '').toLowerCase().includes(q) ||
         (r.subject_name || '').toLowerCase().includes(q) ||
+        (r.subject_code || '').toLowerCase().includes(q) ||
         (r.faculty_name || '').toLowerCase().includes(q)
       );
     }
@@ -176,29 +251,22 @@ export default function StudentDashboard() {
   });
 
   const noticesList = Array.isArray(noticesData)
-    ? noticesData.slice(0, 2)
+    ? noticesData
     : Array.isArray(noticesData?.results)
-    ? noticesData.results.slice(0, 2)
+    ? noticesData.results
     : [];
+  const liveNoticeCount = noticesList.length > 0 ? noticesList.length : 0;
 
-  const displayNotices =
-    noticesList.length > 0
-      ? noticesList.map((n: any) => ({
-          id: n.id,
-          title: n.title,
-          meta: `${n.category || 'Department'} · ${timeAgo(n.created_at)}`,
-        }))
-      : FALLBACK_NOTICES.map((n, i) =>
-          i === 0
-            ? { ...n, title: `Semester ${registeredSem} ${n.title}` }
-            : n
-        );
-
-  const handleOpenSubjectNotes = (subjectId: number) => {
-    setSelectedSubjectId(subjectId);
+  const scrollToNotes = () => {
+    setShowNotesPanel(true);
     setTimeout(() => {
       notesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
+  };
+
+  const handleOpenSubjectNotes = (subjectId: number) => {
+    setSelectedSubjectId(subjectId);
+    scrollToNotes();
   };
 
   const handleDownload = async (resItem: any) => {
@@ -233,243 +301,251 @@ export default function StudentDashboard() {
     if (ft.includes('PDF')) return <FileText size={16} className="text-red-500" />;
     if (ft.includes('PPT')) return <FileSpreadsheet size={16} className="text-amber-500" />;
     if (ft.includes('DOC')) return <FileCode size={16} className="text-blue-500" />;
-    if (ft.includes('IMG')) return <FileImage size={16} className="text-[#0b6343]" />;
-    return <FileText size={16} className="text-[#0b6343]" />;
+    if (ft.includes('IMG')) return <FileImage size={16} className="text-[#064e34]" />;
+    return <FileText size={16} className="text-[#064e34]" />;
   };
 
-  const displayName = user?.username || 'Maya';
-  const displayUsn = user?.usn || 'USN 569';
+  const rawName = (user?.username || '').trim();
+  const cleanedName = rawName
+    .replace(/^student\s+/i, '')
+    .split('@')[0]
+    .replace(/[._-]+/g, ' ')
+    .trim()
+    .split(/\s+/)[0];
+  const displayName = cleanedName
+    ? cleanedName.charAt(0).toUpperCase() + cleanedName.slice(1).toLowerCase()
+    : 'Student';
+
+  const activeClassrooms =
+    classroomTab === 'today' ? TODAY_CLASSROOMS : UPCOMING_CLASSROOMS;
+
+  const shouldRenderNotes =
+    showNotesPanel ||
+    selectedSubjectId !== null ||
+    search.trim() !== '' ||
+    filteredResources.length > 0;
 
   return (
-    <div className="min-h-screen bg-white text-[#141e1a] flex flex-col font-sans pb-16 md:pb-0">
-      <Navbar />
+    <div className="min-h-screen bg-[#f5f7f6] text-[#111b17] flex flex-col font-sans pb-20 md:pb-12">
+      <Navbar
+        searchValue={search}
+        onSearchChange={setSearch}
+        noticeCount={liveNoticeCount}
+      />
       <Toaster position="top-right" />
 
-      {/* ── Editorial Welcome Hero Band ──────────────────────────────── */}
-      <section className="bg-[#f8faf9] border-b border-[#e7ece9]">
-        <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-7 sm:py-10">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div className="space-y-2.5 max-w-2xl">
-              <div className="flex flex-wrap items-center gap-2.5 text-[12.5px] font-medium text-[#5a6862]">
-                <span className="text-[#0b6343] font-semibold">
-                  Semester {registeredSem}
-                </span>
-                <span className="text-[#cbd4cf]">·</span>
-                <span className="uppercase tracking-wide">{displayUsn}</span>
-                <span className="text-[#cbd4cf]">·</span>
-                <span>Computer Science</span>
-              </div>
-
-              <h1 className="font-serif text-3xl sm:text-[38px] font-semibold text-[#141e1a] tracking-tight leading-tight">
-                Welcome back, {displayName}
-              </h1>
-
-              <p className="text-[14px] text-[#5a6862] leading-relaxed max-w-lg">
-                Your Semester {registeredSem} workspace—browse subject lecture notes, today&apos;s classrooms, and past exam archives.
-              </p>
+      <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-7 flex-1">
+        {/* ── Greeting Header Row ──────────────────────────────────── */}
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-14 h-14 rounded-xl bg-white border border-[#e2e8e4] shadow-[0_1px_2px_rgba(16,24,20,0.03)] flex items-center justify-center overflow-hidden shrink-0">
+              <DashboardCreature variant="beanie-coffee" size="sm" />
             </div>
-
-            {/* Search & Quick Links */}
-            <div className="w-full lg:w-[370px] space-y-2.5">
-              <div className="relative">
-                <Search
-                  size={16}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7a8782]"
-                />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search subjects, notes, faculty..."
-                  className="w-full bg-white border border-[#dde4e0] rounded-xl pl-10 pr-9 py-2.5 text-[13.5px] text-[#141e1a] placeholder-[#7a8782] focus:outline-none focus:border-[#0b6343] focus:ring-2 focus:ring-[#0b6343]/10 transition"
-                />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7a8782] hover:text-[#141e1a]"
-                    aria-label="Clear search"
-                  >
-                    <X size={15} />
-                  </button>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-4 text-[12px] font-medium text-[#5a6862] px-0.5">
-                <button
-                  type="button"
-                  onClick={() => notesRef.current?.scrollIntoView({ behavior: 'smooth' })}
-                  className="hover:text-[#0b6343] transition"
-                >
-                  Syllabus Notes
-                </button>
-                <Link href="/classroom" className="hover:text-[#0b6343] transition">
-                  Today&apos;s Classes
-                </Link>
-                <Link href="/notices" className="hover:text-[#0b6343] transition">
-                  Mid-Term Timetable
-                </Link>
-              </div>
-            </div>
+            <h1 className="text-[26px] sm:text-[32px] font-bold tracking-tight text-[#111b17] leading-tight truncate">
+              Back at it, {displayName}
+            </h1>
           </div>
-        </div>
-      </section>
 
-      {/* ── Main 2-Column Content ────────────────────────────────────── */}
-      <main className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-7 sm:py-9 flex-1">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Link
+              href="/study-notes"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-[#dce3df] hover:border-[#064e34]/40 hover:text-[#064e34] text-[13px] font-medium text-[#1b2822] shadow-[0_1px_2px_rgba(16,24,20,0.03)] transition"
+            >
+              <FileText size={14} className="text-[#4a5a53]" />
+              <span>Syllabus Notes</span>
+            </Link>
+            <Link
+              href="/notices"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-[#dce3df] hover:border-[#064e34]/40 hover:text-[#064e34] text-[13px] font-medium text-[#1b2822] shadow-[0_1px_2px_rgba(16,24,20,0.03)] transition"
+            >
+              <Calendar size={14} className="text-[#4a5a53]" />
+              <span>Mid-Term Timetable</span>
+            </Link>
+          </div>
+        </header>
+
+        {/* ── Main 2-Column Content Grid ───────────────────────────── */}
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.52fr)_minmax(340px,1fr)] gap-6 lg:gap-7 items-start">
           {/* ── Left Column: Semester Subjects ─────────────────────── */}
-          <div className="lg:col-span-8">
-            <div className="flex items-center justify-between pb-4 border-b border-[#e7ece9]">
-              <h2 className="font-serif text-[20px] font-semibold text-[#141e1a]">
+          <section aria-labelledby="subjects-heading">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <h2
+                id="subjects-heading"
+                className="text-[20px] font-bold text-[#111b17] tracking-tight"
+              >
                 Semester {registeredSem} Subjects
               </h2>
-              {selectedSubjectId !== null && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedSubjectId(null)}
-                  className="text-xs font-semibold text-[#0b6343] hover:underline flex items-center gap-1"
-                >
-                  <X size={13} /> Clear subject filter
-                </button>
-              )}
+
+              <div className="flex items-center gap-3">
+                {selectedSubjectId !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSubjectId(null)}
+                    className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#064e34] hover:underline"
+                  >
+                    <X size={13} /> Clear filter
+                  </button>
+                )}
+                <span className="text-[13px] font-medium text-[#4a5952] font-mono">
+                  {subjects.length} Active {subjects.length === 1 ? 'Course' : 'Courses'}
+                </span>
+              </div>
             </div>
 
-            <div className="divide-y divide-[#e7ece9]">
-              {subjects.map((sub: any, idx: number) => {
-                const variant = CREATURE_ORDER[idx % CREATURE_ORDER.length];
+            <div className="space-y-4">
+              {subjects.map((sub, idx) => {
+                const { icon: SubjectIcon, description } = getSubjectMeta(sub, idx);
                 const isSelected = selectedSubjectId === sub.id;
                 const creditsText = sub.credits || 'Core · 4 Credits';
                 const facultyText = sub.faculty_name || 'Department Faculty';
                 const scheduleText = sub.schedule || 'Mon, Wed, Fri';
+                const noteCount = Number(sub.file_count ?? 0);
 
                 return (
-                  <div
+                  <article
                     key={sub.id}
-                    onMouseEnter={() => setHoveredRow(idx)}
-                    onMouseLeave={() => setHoveredRow(null)}
-                    className={`py-6 flex items-center justify-between gap-6 transition-colors duration-200 ${
-                      isSelected ? 'bg-[#f6faf8] -mx-3 px-3 rounded-xl' : ''
+                    className={`bg-white rounded-2xl border p-5 sm:p-6 transition-all duration-200 shadow-[0_1px_3px_rgba(16,24,20,0.03)] ${
+                      isSelected
+                        ? 'border-[#064e34] ring-2 ring-[#064e34]/10'
+                        : 'border-[#e3e9e5] hover:border-[#a6c8b9] hover:shadow-[0_4px_14px_rgba(6,78,52,0.05)]'
                     }`}
                   >
-                    <div className="space-y-2 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#5a6862]">
-                        <span className="px-2.5 py-0.5 rounded-md bg-[#f1f4f2] text-[#2c3833] font-semibold text-[11.5px] tracking-wide">
-                          {sub.sub_code}
-                        </span>
-                        <span>{creditsText}</span>
-                        <span className="text-[#cbd4cf]">·</span>
-                        <span>{facultyText}</span>
-                        <span className="text-[#cbd4cf]">·</span>
-                        <span>{scheduleText}</span>
+                    {/* Top Row: Meta & Icon Chip */}
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-[#56655e]">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#cfe3da] text-[#064e34] font-mono font-bold text-[11.5px] tracking-wide">
+                            {sub.sub_code}
+                          </span>
+                          <span className="font-medium text-[#34433d]">{creditsText}</span>
+                          <span className="text-[#c5cfc9]">·</span>
+                          <span>{scheduleText}</span>
+                        </div>
+
+                        <h3 className="text-[18px] sm:text-[19px] font-bold text-[#111b17] tracking-tight leading-snug mt-2">
+                          {sub.sub_name}
+                        </h3>
                       </div>
 
-                      <h3 className="font-serif text-[19px] font-semibold text-[#141e1a] leading-snug">
-                        {sub.sub_name}
-                      </h3>
+                      <div className="w-10 h-10 rounded-xl bg-[#edf5f1] border border-[#dcebe4] text-[#064e34] flex items-center justify-center shrink-0">
+                        <SubjectIcon size={18} strokeWidth={1.9} />
+                      </div>
+                    </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleOpenSubjectNotes(sub.id)}
-                        className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#0b6343] hover:text-[#084c33] group pt-0.5"
+                    {/* Description */}
+                    <p className="text-[13.5px] text-[#52625b] leading-relaxed mt-2.5 max-w-2xl">
+                      {description}
+                    </p>
+
+                    {/* Footer Row */}
+                    <div className="mt-5 pt-3.5 border-t border-[#eef2ef] flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-[#4a5952]">
+                        <span className="font-medium text-[#3c4b44]">{facultyText}</span>
+                        <span className="text-[#c5cfc9]">·</span>
+                        <span className="font-mono text-[12px] text-[#56655e]">
+                          {noteCount} Lecture {noteCount === 1 ? 'Note' : 'Notes'}
+                        </span>
+                      </div>
+
+                      <Link
+                        href={`/study-notes?subject=${encodeURIComponent(sub.sub_code)}`}
+                        className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#064e34] hover:text-[#043a26] group transition-colors"
                       >
-                        <span>Open subject notes</span>
+                        <span>Open Subject Notes</span>
                         <ArrowRight
                           size={14}
                           className="transition-transform group-hover:translate-x-0.5"
                         />
-                      </button>
+                      </Link>
                     </div>
-
-                    {/* Creature Illustration (changes color on hover) */}
-                    <div
-                      onClick={() => handleOpenSubjectNotes(sub.id)}
-                      className="shrink-0"
-                      title={`Hover to light up · Click to view ${sub.sub_code} notes`}
-                    >
-                      <div className="sm:hidden">
-                        <DashboardCreature
-                          variant={variant}
-                          size="sm"
-                          isHovered={hoveredRow === idx}
-                        />
-                      </div>
-                      <div className="hidden sm:block">
-                        <DashboardCreature
-                          variant={variant}
-                          isHovered={hoveredRow === idx}
-                        />
-                      </div>
-                    </div>
-                  </div>
+                  </article>
                 );
               })}
             </div>
 
-            {/* ── Study Notes Section (shown when searching, filtering, or available) ── */}
-            {(filteredResources.length > 0 || selectedSubjectId !== null || search.trim() !== '') && (
-              <div ref={notesRef} className="mt-10 pt-8 border-t border-[#e7ece9] space-y-4">
-                <div className="flex items-center justify-between">
+            {/* ── Study Notes & Lecture Slides Panel ─────────────────── */}
+            {shouldRenderNotes && (
+              <div
+                id="notes"
+                ref={notesRef}
+                className="mt-8 bg-white border border-[#e3e9e5] rounded-2xl p-5 sm:p-6 shadow-[0_1px_3px_rgba(16,24,20,0.03)] space-y-4 scroll-mt-20"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#eef2ef]">
                   <div>
-                    <h3 className="font-serif text-lg font-semibold text-[#141e1a]">
+                    <h3 className="text-[17px] font-bold text-[#111b17]">
                       Study Notes &amp; Lecture Slides
                     </h3>
-                    <p className="text-xs text-[#5a6862] mt-0.5">
-                      {filteredResources.length} materials ready for download
+                    <p className="text-[12.5px] text-[#56655e] mt-0.5">
+                      {filteredResources.length}{' '}
+                      {filteredResources.length === 1 ? 'material' : 'materials'} ready for download
                     </p>
                   </div>
+                  {(selectedSubjectId !== null || search.trim() !== '') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedSubjectId(null);
+                        setSearch('');
+                      }}
+                      className="text-[12px] font-semibold text-[#064e34] hover:underline inline-flex items-center gap-1"
+                    >
+                      <X size={13} /> Reset filters
+                    </button>
+                  )}
                 </div>
 
                 {dataLoading ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     {[1, 2].map((n) => (
                       <div
                         key={n}
-                        className="h-28 rounded-xl border border-[#e7ece9] bg-[#f8faf9] animate-pulse"
+                        className="h-28 rounded-xl border border-[#e6ece8] bg-[#f4f6f5] animate-pulse"
                       />
                     ))}
                   </div>
                 ) : filteredResources.length === 0 ? (
-                  <div className="rounded-xl border border-[#e7ece9] bg-[#f8faf9] p-8 text-center">
-                    <p className="text-sm font-medium text-[#141e1a]">No study notes found</p>
-                    <p className="text-xs text-[#5a6862] mt-1">
+                  <div className="rounded-xl border border-[#e6ece8] bg-[#f4f6f5] p-8 text-center">
+                    <p className="text-sm font-semibold text-[#111b17]">No study notes found</p>
+                    <p className="text-xs text-[#56655e] mt-1">
                       No uploaded materials match this subject or search query yet.
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     {filteredResources.map((res: any) => (
                       <div
                         key={res.id}
-                        className="rounded-xl border border-[#e7ece9] bg-white p-4 hover:border-[#0b6343]/40 transition flex flex-col justify-between gap-3"
+                        className="rounded-xl border border-[#e6ece8] bg-[#f9fbfa] p-4 hover:border-[#064e34]/40 transition flex flex-col justify-between gap-3"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-start gap-3 min-w-0">
-                            <div className="w-9 h-9 rounded-lg bg-[#f4f7f5] border border-[#e7ece9] flex items-center justify-center shrink-0">
+                            <div className="w-9 h-9 rounded-lg bg-white border border-[#e3e9e5] flex items-center justify-center shrink-0">
                               {getFormatIcon(res.file_type)}
                             </div>
                             <div className="min-w-0">
-                              <h4 className="text-sm font-semibold text-[#141e1a] truncate">
+                              <h4 className="text-[13.5px] font-semibold text-[#111b17] truncate">
                                 {res.title}
                               </h4>
-                              <p className="text-xs text-[#5a6862] truncate">
-                                {res.subject?.sub_name || res.subject_name || `Subject #${res.subject_id}`}
+                              <p className="text-[12px] text-[#56655e] truncate">
+                                {res.subject?.sub_name ||
+                                  res.subject_name ||
+                                  `Subject #${res.subject_id}`}
                               </p>
                             </div>
                           </div>
-                          <span className="text-[11px] text-[#7a8782] flex items-center gap-1 shrink-0">
+                          <span className="text-[11px] text-[#6d7c75] flex items-center gap-1 shrink-0">
                             <Clock size={11} /> {timeAgo(res.created_at)}
                           </span>
                         </div>
 
-                        <div className="flex items-center justify-between pt-2 border-t border-[#f1f4f2] text-xs">
-                          <span className="text-[#5a6862] font-mono">
+                        <div className="flex items-center justify-between pt-2.5 border-t border-[#e8ece9] text-xs">
+                          <span className="text-[#56655e] font-mono">
                             {(res.file_type || 'PDF').toUpperCase()} · {formatFileSize(res.file_size)}
                           </span>
                           <button
                             type="button"
                             onClick={() => handleDownload(res)}
-                            className="inline-flex items-center gap-1.5 text-[#0b6343] font-semibold hover:underline"
+                            className="inline-flex items-center gap-1.5 text-[#064e34] font-semibold hover:underline"
                           >
                             <Download size={13} /> Download
                           </button>
@@ -480,138 +556,166 @@ export default function StudentDashboard() {
                 )}
               </div>
             )}
-          </div>
+          </section>
 
-          {/* ── Right Column: Resource Hub, Classrooms & Notices ───── */}
-          <aside className="lg:col-span-4 space-y-8">
-            {/* Resource Hub Card */}
-            <div
-              onMouseEnter={() => setHubHovered(true)}
-              onMouseLeave={() => setHubHovered(false)}
-              className="bg-[#f8faf9] border border-[#e7ece9] rounded-2xl p-6 relative overflow-visible"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1.5 max-w-[190px]">
-                  <p className="text-[10.5px] font-semibold uppercase tracking-widest text-[#6b7873]">
-                    Resource Hub
-                  </p>
-                  <h3 className="font-serif text-[20px] font-semibold text-[#141e1a] leading-snug">
-                    Study Materials
-                  </h3>
-                  <p className="text-[12.5px] text-[#5a6862] leading-relaxed">
-                    Lecture slides, handouts, and past papers.
-                  </p>
-                </div>
-
-                <div className="-mt-3 -mr-1 shrink-0">
-                  <DashboardCreature variant="resource-hood" isHovered={hubHovered} />
-                </div>
+          {/* ── Right Column: Today's Classrooms & Resource Hub ──── */}
+          <aside className="space-y-6">
+            {/* Card 1: Today's Classrooms */}
+            <section className="bg-white border border-[#e3e9e5] rounded-2xl p-5 shadow-[0_1px_3px_rgba(16,24,20,0.03)]">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[17px] font-bold text-[#111b17] tracking-tight">
+                  Today&apos;s Classrooms
+                </h2>
+                <Link
+                  href="/classroom"
+                  className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#064e34] hover:underline"
+                >
+                  <span>Full Schedule</span>
+                  <ExternalLink size={12} />
+                </Link>
               </div>
 
-              <div className="mt-5 pt-2 divide-y divide-[#e7ece9] border-t border-[#e7ece9]">
+              {/* Segmented Tabs */}
+              <div className="mt-4 bg-[#eef1ef] p-1 rounded-xl grid grid-cols-2 gap-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    setSearch('exam');
-                    setTimeout(() => notesRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
-                  }}
-                  className="w-full py-3 flex items-center justify-between text-[13.5px] font-medium text-[#141e1a] hover:text-[#0b6343] transition group"
+                  onClick={() => setClassroomTab('today')}
+                  className={`py-2 px-3 rounded-lg text-[13px] transition-all ${
+                    classroomTab === 'today'
+                      ? 'bg-white text-[#111b17] font-semibold shadow-[0_1px_2px_rgba(16,24,20,0.08)]'
+                      : 'text-[#55635d] font-medium hover:text-[#111b17]'
+                  }`}
                 >
-                  <span>Exam Archive</span>
-                  <ArrowRight
-                    size={15}
-                    className="text-[#0b6343] transition-transform group-hover:translate-x-0.5"
-                  />
+                  Today ({TODAY_CLASSROOMS.length})
                 </button>
-                <Link
-                  href="/classroom"
-                  className="w-full py-3 flex items-center justify-between text-[13.5px] font-medium text-[#141e1a] hover:text-[#0b6343] transition group"
+                <button
+                  type="button"
+                  onClick={() => setClassroomTab('upcoming')}
+                  className={`py-2 px-3 rounded-lg text-[13px] transition-all ${
+                    classroomTab === 'upcoming'
+                      ? 'bg-white text-[#111b17] font-semibold shadow-[0_1px_2px_rgba(16,24,20,0.08)]'
+                      : 'text-[#55635d] font-medium hover:text-[#111b17]'
+                  }`}
                 >
-                  <span>Study Rooms</span>
-                  <ArrowRight
-                    size={15}
-                    className="text-[#0b6343] transition-transform group-hover:translate-x-0.5"
-                  />
-                </Link>
-              </div>
-            </div>
-
-            {/* Today's Classrooms */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between pb-2.5 border-b border-[#e7ece9]">
-                <h3 className="font-serif text-[17px] font-semibold text-[#141e1a]">
-                  Today&apos;s Classrooms
-                </h3>
-                <Link
-                  href="/classroom"
-                  className="text-[12.5px] font-semibold text-[#0b6343] hover:underline"
-                >
-                  Schedule
-                </Link>
+                  Upcoming ({UPCOMING_CLASSROOMS.length})
+                </button>
               </div>
 
-              <div className="divide-y divide-[#e7ece9]">
-                {FALLBACK_CLASSROOMS.map((cls) => (
-                  <div key={cls.title} className="py-3.5 space-y-1">
-                    <div className="flex items-center justify-between text-[11.5px]">
-                      <span className="font-semibold text-[#141e1a]">{cls.time}</span>
-                      <span className="font-medium text-[#5a6862]">{cls.badge}</span>
-                    </div>
-                    <p className="text-[13.5px] font-semibold text-[#141e1a]">{cls.title}</p>
-                    <p className="text-[12px] text-[#6b7873]">{cls.location}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Recent Notices */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between pb-2.5 border-b border-[#e7ece9]">
-                <h3 className="font-serif text-[17px] font-semibold text-[#141e1a]">
-                  Recent Notices
-                </h3>
-                <Link
-                  href="/notices"
-                  className="text-[12.5px] font-semibold text-[#0b6343] hover:underline"
-                >
-                  All notices
-                </Link>
-              </div>
-
-              <div className="divide-y divide-[#e7ece9]">
-                {displayNotices.map((notice: any) => (
+              {/* Class Items */}
+              <div className="mt-4 space-y-3">
+                {activeClassrooms.map((cls) => (
                   <Link
-                    key={notice.id}
-                    href="/notices"
-                    className="block py-3.5 space-y-1 group"
+                    key={cls.id}
+                    href="/classroom"
+                    className="block bg-[#f4f6f5] border border-[#e6ece8] hover:border-[#b2cfc2] rounded-xl p-4 transition-colors"
                   >
-                    <p className="text-[13.5px] font-semibold text-[#141e1a] group-hover:text-[#0b6343] transition">
-                      {notice.title}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono text-[11.5px] font-bold text-[#2b3933] tracking-tight">
+                        {cls.time}
+                      </span>
+                      {cls.badge && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#f8efe5] border border-[#ebd7c1] text-[#8c5220] text-[10.5px] font-semibold leading-none">
+                          {cls.badge}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[14.5px] font-bold text-[#111b17] mt-1.5 leading-snug">
+                      {cls.title}
                     </p>
-                    <p className="text-[12px] text-[#6b7873]">{notice.meta}</p>
+                    <p className="text-[12.5px] text-[#56655e] mt-0.5">{cls.location}</p>
                   </Link>
                 ))}
               </div>
-            </div>
+            </section>
+
+            {/* Card 2: Resource Hub / Study Materials */}
+            <section className="bg-white border border-[#e3e9e5] rounded-2xl p-5 shadow-[0_1px_3px_rgba(16,24,20,0.03)]">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#55635d]">
+                    Resource Hub
+                  </p>
+                  <h2 className="text-[19px] font-bold text-[#111b17] tracking-tight mt-0.5">
+                    Study Materials
+                  </h2>
+                  <p className="text-[12.5px] text-[#56655e] mt-1 leading-snug">
+                    Lecture slides, handouts, and past semester papers.
+                  </p>
+                </div>
+
+                <div className="w-10 h-10 rounded-xl bg-[#cfe3da] text-[#064e34] flex items-center justify-center shrink-0">
+                  <BookOpen size={18} strokeWidth={1.9} />
+                </div>
+              </div>
+
+              {/* Embedded Interactive Crew Illustration */}
+              <div className="mt-4">
+                <StudentCrewArt statusMessage="" minimal />
+              </div>
+
+              {/* Resource Links */}
+              <div className="mt-4 space-y-2.5">
+                <Link
+                  href="/study-notes?category=exam"
+                  className="w-full text-left bg-[#f4f6f5] border border-[#e6ece8] hover:border-[#b2cfc2] rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 transition group"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-white border border-[#e3e9e5] text-[#064e34] flex items-center justify-center shrink-0">
+                      <FileArchive size={16} strokeWidth={1.8} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-bold text-[#111b17] leading-tight">
+                        Exam Archive
+                      </p>
+                      <p className="text-[12px] text-[#56655e] truncate mt-0.5">
+                        2023–2026 Mid-Term &amp; Final Papers
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight
+                    size={16}
+                    className="text-[#064e34] shrink-0 transition-transform group-hover:translate-x-0.5"
+                  />
+                </Link>
+
+                <Link
+                  href="/classroom"
+                  className="w-full bg-[#f4f6f5] border border-[#e6ece8] hover:border-[#b2cfc2] rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 transition group"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-white border border-[#e3e9e5] text-[#064e34] flex items-center justify-center shrink-0">
+                      <Building2 size={16} strokeWidth={1.8} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-bold text-[#111b17] leading-tight">
+                        Study Rooms
+                      </p>
+                      <p className="text-[12px] text-[#56655e] truncate mt-0.5">
+                        4 quiet pods available in CS Library
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight
+                    size={16}
+                    className="text-[#064e34] shrink-0 transition-transform group-hover:translate-x-0.5"
+                  />
+                </Link>
+              </div>
+            </section>
           </aside>
         </div>
       </main>
 
-      {/* ── Footer ───────────────────────────────────────────────────── */}
-      <footer className="border-t border-[#e7ece9] mt-10">
-        <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-14 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[12px] text-[#6b7873]">
-          <span>CampusFlow · Academic Portal</span>
-          <span>Semester {registeredSem} · Computer Science</span>
-        </div>
-      </footer>
-
-      {/* ── Floating Ask AI Assistant Button ─────────────────────────── */}
+      {/* ── Floating Ask NexusAI Button ────────────────────────────── */}
       <Link
         href="/ai-assistant"
         title="Open NexusAI Study Assistant"
-        className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-40 flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#0b6343] hover:bg-[#084c33] text-white font-semibold text-xs shadow-lg hover:scale-105 transition-all group"
+        className="fixed bottom-20 md:bottom-5 right-4 md:right-6 z-40 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#064e34] hover:bg-[#053e29] text-white font-semibold text-[13.5px] shadow-[0_6px_20px_rgba(6,78,52,0.28)] hover:scale-[1.03] transition-all group"
       >
-        <Sparkles size={15} className="text-emerald-200 group-hover:rotate-12 transition-transform" />
+        <Sparkles
+          size={15}
+          className="text-emerald-200 group-hover:rotate-12 transition-transform"
+        />
         <span>Ask NexusAI</span>
       </Link>
 
@@ -619,7 +723,7 @@ export default function StudentDashboard() {
         isOpen={tourOpen}
         onClose={() => setTourOpen(false)}
         userRole="student"
-        userName={user?.username || 'Student'}
+        userName={displayName}
       />
     </div>
   );

@@ -13,6 +13,16 @@ body {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
+/* Offset desktop layout when the fixed left sidebar navigation is visible */
+@media (min-width: 768px) {
+  body {
+    transition: padding-left 200ms ease-out;
+  }
+  body:has([data-campus-sidebar="visible"]) {
+    padding-left: 236px;
+  }
+}
+
 @layer utilities {
   .glass {
     @apply bg-white/85 backdrop-blur-xl border border-slate-200/80 shadow-xs;

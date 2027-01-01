@@ -112,12 +112,14 @@ interface StudentCrewArtProps {
   statusMessage: string;
   onSelectCharacter?: (character: StudentCharacter) => void;
   compact?: boolean;
+  minimal?: boolean;
 }
 
 export default function StudentCrewArt({
   statusMessage,
   onSelectCharacter,
   compact = false,
+  minimal = false,
 }: StudentCrewArtProps) {
   // Currently selected (clicked) student, defaults to Aarav as in the design
   const [selectedId, setSelectedId] = useState<string>('aarav');
@@ -190,7 +192,7 @@ export default function StudentCrewArt({
   return (
     <div className="w-full flex flex-col items-center">
       {/* Floating Status Pill — always keeps fixed CampusFlow emerald system color */}
-      {!compact && (
+      {!compact && !minimal && (
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#d7ebe1] bg-[#eef7f3] text-[#0b6343] text-[12.5px] font-medium mb-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
           <ShieldCheck size={14} strokeWidth={2.2} />
           <span>{statusMessage}</span>
@@ -198,8 +200,8 @@ export default function StudentCrewArt({
       )}
 
       {/* White Line-Art Illustration Card */}
-      <div className="w-full bg-white border border-[#e6ebe8] rounded-2xl shadow-[0_2px_14px_rgba(15,23,42,0.035)] overflow-hidden select-none">
-        <div className={compact ? 'px-4 pt-6 pb-3' : 'px-6 sm:px-10 pt-10 pb-6'}>
+      <div className={`w-full bg-white border border-[#e6ebe8] overflow-hidden select-none ${minimal ? 'rounded-xl' : 'rounded-2xl shadow-[0_2px_14px_rgba(15,23,42,0.035)]'}`}>
+        <div className={minimal ? 'px-3 pt-4 pb-2' : compact ? 'px-4 pt-6 pb-3' : 'px-6 sm:px-10 pt-10 pb-6'}>
           <svg
             viewBox="0 0 560 195"
             className="w-full h-auto overflow-visible"
@@ -826,32 +828,34 @@ export default function StudentCrewArt({
         </div>
 
         {/* Bottom Caption Row */}
-        <div
-          className={
-            compact
-              ? 'px-4 pb-5 pt-1 text-center'
-              : 'px-6 sm:px-8 pb-5 pt-2 flex flex-wrap items-center justify-between gap-2 text-[12px]'
-          }
-        >
-          <div className="flex items-center justify-center gap-2 text-[#5b6964]">
-            <span
-              className="inline-block w-2 h-2 rounded-full transition-colors duration-200"
-              style={{ backgroundColor: displayTheme.primary }}
-            />
-            <span>
-              <strong className="font-semibold text-[#2a3431]">
-                {displayStudent.name}
-              </strong>{' '}
-              · {displayStudent.meta} — {displayStudent.activity}
-            </span>
-          </div>
+        {!minimal && (
+          <div
+            className={
+              compact
+                ? 'px-4 pb-5 pt-1 text-center'
+                : 'px-6 sm:px-8 pb-5 pt-2 flex flex-wrap items-center justify-between gap-2 text-[12px]'
+            }
+          >
+            <div className="flex items-center justify-center gap-2 text-[#5b6964]">
+              <span
+                className="inline-block w-2 h-2 rounded-full transition-colors duration-200"
+                style={{ backgroundColor: displayTheme.primary }}
+              />
+              <span>
+                <strong className="font-semibold text-[#2a3431]">
+                  {displayStudent.name}
+                </strong>{' '}
+                · {displayStudent.meta} — {displayStudent.activity}
+              </span>
+            </div>
 
-          {!compact && (
-            <span className="text-[#7c8984]">
-              Hover a student to highlight · click to recolor
-            </span>
-          )}
-        </div>
+            {!compact && (
+              <span className="text-[#7c8984]">
+                Hover a student to highlight · click to recolor
+              </span>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
