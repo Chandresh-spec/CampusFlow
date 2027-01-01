@@ -433,13 +433,6 @@ export default function Navbar({
           </Link>
 
           <div className="flex items-center gap-2">
-            <Link
-              href="/ai-assistant"
-              className="p-2 text-[#064e34] rounded-xl bg-[#edf5f1] border border-[#c9ded4]"
-              title="Ask NexusAI"
-            >
-              <Sparkles size={16} />
-            </Link>
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}

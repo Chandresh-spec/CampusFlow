@@ -11,7 +11,6 @@ import {
   FileCode,
   FileImage,
   Clock,
-  Sparkles,
   X,
   Calendar,
   ExternalLink,
@@ -348,13 +347,6 @@ export default function StudentDashboard() {
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Link
-              href="/study-notes"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-[#dce3df] hover:border-[#064e34]/40 hover:text-[#064e34] text-[13px] font-medium text-[#1b2822] shadow-[0_1px_2px_rgba(16,24,20,0.03)] transition"
-            >
-              <FileText size={14} className="text-[#4a5a53]" />
-              <span>Syllabus Notes</span>
-            </Link>
-            <Link
               href="/notices"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-[#dce3df] hover:border-[#064e34]/40 hover:text-[#064e34] text-[13px] font-medium text-[#1b2822] shadow-[0_1px_2px_rgba(16,24,20,0.03)] transition"
             >
@@ -376,29 +368,21 @@ export default function StudentDashboard() {
                 Semester {registeredSem} Subjects
               </h2>
 
-              <div className="flex items-center gap-3">
-                {selectedSubjectId !== null && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSubjectId(null)}
-                    className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#064e34] hover:underline"
-                  >
-                    <X size={13} /> Clear filter
-                  </button>
-                )}
-                <span className="text-[13px] font-medium text-[#4a5952] font-mono">
-                  {subjects.length} Active {subjects.length === 1 ? 'Course' : 'Courses'}
-                </span>
-              </div>
+              {selectedSubjectId !== null && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedSubjectId(null)}
+                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#064e34] hover:underline"
+                >
+                  <X size={13} /> Clear filter
+                </button>
+              )}
             </div>
 
             <div className="space-y-4">
               {subjects.map((sub, idx) => {
-                const { icon: SubjectIcon, description } = getSubjectMeta(sub, idx);
                 const isSelected = selectedSubjectId === sub.id;
-                const creditsText = sub.credits || 'Core · 4 Credits';
                 const facultyText = sub.faculty_name || 'Department Faculty';
-                const scheduleText = sub.schedule || 'Mon, Wed, Fri';
                 const noteCount = Number(sub.file_count ?? 0);
 
                 return (
@@ -410,39 +394,19 @@ export default function StudentDashboard() {
                         : 'border-[#e3e9e5] hover:border-[#a6c8b9] hover:shadow-[0_4px_14px_rgba(6,78,52,0.05)]'
                     }`}
                   >
-                    {/* Top Row: Meta & Icon Chip */}
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-[#56655e]">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#cfe3da] text-[#064e34] font-mono font-bold text-[11.5px] tracking-wide">
-                            {sub.sub_code}
-                          </span>
-                          <span className="font-medium text-[#34433d]">{creditsText}</span>
-                          <span className="text-[#c5cfc9]">·</span>
-                          <span>{scheduleText}</span>
-                        </div>
-
-                        <h3 className="text-[18px] sm:text-[19px] font-bold text-[#111b17] tracking-tight leading-snug mt-2">
-                          {sub.sub_name}
-                        </h3>
-                      </div>
-
-                      <div className="w-10 h-10 rounded-xl bg-[#edf5f1] border border-[#dcebe4] text-[#064e34] flex items-center justify-center shrink-0">
-                        <SubjectIcon size={18} strokeWidth={1.9} />
-                      </div>
+                    {/* Top Row */}
+                    <div className="min-w-0">
+                      <h3 className="text-[18px] sm:text-[19px] font-bold text-[#111b17] tracking-tight leading-snug">
+                        {sub.sub_name}
+                      </h3>
                     </div>
 
-                    {/* Description */}
-                    <p className="text-[13.5px] text-[#52625b] leading-relaxed mt-2.5 max-w-2xl">
-                      {description}
-                    </p>
-
                     {/* Footer Row */}
-                    <div className="mt-5 pt-3.5 border-t border-[#eef2ef] flex flex-wrap items-center justify-between gap-3">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-[#4a5952]">
                         <span className="font-medium text-[#3c4b44]">{facultyText}</span>
                         <span className="text-[#c5cfc9]">·</span>
-                        <span className="font-mono text-[12px] text-[#56655e]">
+                        <span className="text-[12.5px] text-[#56655e]">
                           {noteCount} Lecture {noteCount === 1 ? 'Note' : 'Notes'}
                         </span>
                       </div>
@@ -519,9 +483,6 @@ export default function StudentDashboard() {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-start gap-3 min-w-0">
-                            <div className="w-9 h-9 rounded-lg bg-white border border-[#e3e9e5] flex items-center justify-center shrink-0">
-                              {getFormatIcon(res.file_type)}
-                            </div>
                             <div className="min-w-0">
                               <h4 className="text-[13.5px] font-semibold text-[#111b17] truncate">
                                 {res.title}
@@ -610,7 +571,7 @@ export default function StudentDashboard() {
                     className="block bg-[#f4f6f5] border border-[#e6ece8] hover:border-[#b2cfc2] rounded-xl p-4 transition-colors"
                   >
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-[11.5px] font-bold text-[#2b3933] tracking-tight">
+                      <span className="font-sans text-[12px] font-semibold text-[#2b3933] tracking-normal">
                         {cls.time}
                       </span>
                       {cls.badge && (
@@ -630,22 +591,16 @@ export default function StudentDashboard() {
 
             {/* Card 2: Resource Hub / Study Materials */}
             <section className="bg-white border border-[#e3e9e5] rounded-2xl p-5 shadow-[0_1px_3px_rgba(16,24,20,0.03)]">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#55635d]">
-                    Resource Hub
-                  </p>
-                  <h2 className="text-[19px] font-bold text-[#111b17] tracking-tight mt-0.5">
-                    Study Materials
-                  </h2>
-                  <p className="text-[12.5px] text-[#56655e] mt-1 leading-snug">
-                    Lecture slides, handouts, and past semester papers.
-                  </p>
-                </div>
-
-                <div className="w-10 h-10 rounded-xl bg-[#cfe3da] text-[#064e34] flex items-center justify-center shrink-0">
-                  <BookOpen size={18} strokeWidth={1.9} />
-                </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#55635d]">
+                  Resource Hub
+                </p>
+                <h2 className="text-[19px] font-bold text-[#111b17] tracking-tight mt-0.5">
+                  Study Materials
+                </h2>
+                <p className="text-[12.5px] text-[#56655e] mt-1 leading-snug">
+                  Lecture slides, handouts, and past semester papers.
+                </p>
               </div>
 
               {/* Embedded Interactive Crew Illustration */}
@@ -659,18 +614,13 @@ export default function StudentDashboard() {
                   href="/study-notes?category=exam"
                   className="w-full text-left bg-[#f4f6f5] border border-[#e6ece8] hover:border-[#b2cfc2] rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 transition group"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-white border border-[#e3e9e5] text-[#064e34] flex items-center justify-center shrink-0">
-                      <FileArchive size={16} strokeWidth={1.8} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[14px] font-bold text-[#111b17] leading-tight">
-                        Exam Archive
-                      </p>
-                      <p className="text-[12px] text-[#56655e] truncate mt-0.5">
-                        2023–2026 Mid-Term &amp; Final Papers
-                      </p>
-                    </div>
+                  <div className="min-w-0">
+                    <p className="text-[14px] font-bold text-[#111b17] leading-tight">
+                      Exam Archive
+                    </p>
+                    <p className="text-[12px] text-[#56655e] truncate mt-0.5">
+                      2023–2026 Mid-Term &amp; Final Papers
+                    </p>
                   </div>
                   <ArrowRight
                     size={16}
@@ -682,18 +632,13 @@ export default function StudentDashboard() {
                   href="/classroom"
                   className="w-full bg-[#f4f6f5] border border-[#e6ece8] hover:border-[#b2cfc2] rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 transition group"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-white border border-[#e3e9e5] text-[#064e34] flex items-center justify-center shrink-0">
-                      <Building2 size={16} strokeWidth={1.8} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[14px] font-bold text-[#111b17] leading-tight">
-                        Study Rooms
-                      </p>
-                      <p className="text-[12px] text-[#56655e] truncate mt-0.5">
-                        4 quiet pods available in CS Library
-                      </p>
-                    </div>
+                  <div className="min-w-0">
+                    <p className="text-[14px] font-bold text-[#111b17] leading-tight">
+                      Study Rooms
+                    </p>
+                    <p className="text-[12px] text-[#56655e] truncate mt-0.5">
+                      4 quiet pods available in CS Library
+                    </p>
                   </div>
                   <ArrowRight
                     size={16}
@@ -705,19 +650,6 @@ export default function StudentDashboard() {
           </aside>
         </div>
       </main>
-
-      {/* ── Floating Ask NexusAI Button ────────────────────────────── */}
-      <Link
-        href="/ai-assistant"
-        title="Open NexusAI Study Assistant"
-        className="fixed bottom-20 md:bottom-5 right-4 md:right-6 z-40 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#064e34] hover:bg-[#053e29] text-white font-semibold text-[13.5px] shadow-[0_6px_20px_rgba(6,78,52,0.28)] hover:scale-[1.03] transition-all group"
-      >
-        <Sparkles
-          size={15}
-          className="text-emerald-200 group-hover:rotate-12 transition-transform"
-        />
-        <span>Ask NexusAI</span>
-      </Link>
 
       <FeatureIntroModal
         isOpen={tourOpen}

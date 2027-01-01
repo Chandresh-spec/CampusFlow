@@ -529,10 +529,6 @@ export default function Notices() {
                       Issued by {activeNotice.author} · {activeNotice.time_full}
                     </p>
                   </div>
-
-                  <div className="w-11 h-11 rounded-xl bg-[#f7ece3] border border-[#ecd9c8] text-[#b4532a] flex items-center justify-center shrink-0">
-                    <Megaphone size={19} strokeWidth={1.85} />
-                  </div>
                 </div>
 
                 {/* Body Content Box */}
@@ -552,9 +548,6 @@ export default function Notices() {
                     className="w-full mt-3.5 rounded-xl bg-[#f4f6f5] border border-[#e6ece8] hover:border-[#a8cbba] px-3.5 py-3 flex items-center justify-between gap-3 text-left transition group"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-lg bg-[#d8ebe2] text-[#064e34] flex items-center justify-center shrink-0">
-                        <FileText size={16} />
-                      </div>
                       <div className="min-w-0">
                         <p className="font-mono text-[12.5px] font-bold text-[#111b17] truncate">
                           {activeNotice.attachment.name}
@@ -645,16 +638,11 @@ export default function Notices() {
                 <X size={18} />
               </button>
 
-              <div className="flex items-center gap-3 mb-5">
-                <div className="w-10 h-10 rounded-xl bg-[#e6f0eb] text-[#064e34] flex items-center justify-center">
-                  <Megaphone size={19} />
-                </div>
-                <div>
-                  <h2 className="text-[18px] font-bold text-[#111b17]">Post Announcement</h2>
-                  <p className="text-xs text-[#55635d]">
-                    Publish a campus-wide or semester-targeted circular
-                  </p>
-                </div>
+              <div className="mb-5">
+                <h2 className="text-[18px] font-bold text-[#111b17]">Post Announcement</h2>
+                <p className="text-xs text-[#55635d]">
+                  Publish a campus-wide or semester-targeted circular
+                </p>
               </div>
 
               <form
